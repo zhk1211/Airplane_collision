@@ -12,9 +12,60 @@
 | [灰模 Blender 场景](blender/graybox.blend) · [7 秒灰模视频](docs/preview/graybox.mp4) | 24 fps、169 帧，核对开场、接触与落定的节奏 |
 | [灯光样张场景](blender/light_study.blend) · [样张 PNG](docs/lookdev/light-study.png) | 贴地机位、暖色体积光、湿地倒影，可独立打开编辑 |
 
-**当前进度**　项目范围、三张分镜、灰模全段渲染和独立灯光样张已完成。灰模使用占位关键帧，灯光样张用静态体积表现火光。下一阶段先做运动缓存导入，再接入自研刚体模拟。
+**当前进度**　自研刚体已接入机库镜头。可生成整块板件散落的基础版，也可生成带 40 块不规则碎片、暖光和湿地倒影的夜景版。
 
 ![低机位灯光样张，暖光照亮机身与湿地面](docs/lookdev/light-study.png)
+
+## 运行机库刚体镜头
+
+在仓库根目录执行。需要 Python 3.9 或更新版本，以及 Blender 4.5。Blender 若在其他位置，可设置 `BLENDER_BIN`。
+
+```sh
+./scripts/run_hangar_shot.sh
+```
+
+| 产物 | 位置 |
+| --- | --- |
+| 可播放预览 | [机库刚体镜头 MP4](docs/preview/hangar_rigid_shot.mp4)，145 帧，24 fps |
+| 可编辑动画 | `cache/hangar_rigid_shot.blend` |
+| 模拟运动缓存 | `cache/hangar_rigid_shot.json` |
+
+[机库场景配置](scenes/hangar_rigid_shot.json)使用原创道具代理。飞机模型的平移取自载体刚体，机库门口的三块装饰板从模拟缓存读取位置和旋转。静态机库使用舞台挡面，装饰网格另有贴地和背板间隙处理。当前镜头用于验证碰撞、减速和散落，成片的动态火光和烟雾仍是后续渲染工作。
+
+## 运行破碎夜景
+
+```sh
+./scripts/run_hangar_shot.sh --fracture
+```
+
+三个装饰板按各自的首次受力运动时刻释放。自写的二维 Voronoi 切分为板件生成 40 个有厚度的碎片。碎片继承板件的运动，并交给刚体求解器处理再次碰撞、翻滚和落地。Blender 在同一帧切换完整板件和碎片。夜景用接触事件触发暖色闪光，地面材质提供湿地反射。
+
+| 产物 | 位置 |
+| --- | --- |
+| 夜景破碎预览 | [机库破碎 MP4](docs/preview/hangar_fracture.mp4) |
+| 可编辑的动画 | `cache/hangar_fracture.blend` |
+| 碎片几何和运动缓存 | `cache/hangar_fracture.json` |
+
+`--fracture` 保留了普通刚体镜头的运行方式，便于比较板件的完整运动与局部破碎。影片后续的动态火焰和烟雾可以使用同一接触帧对齐。
+
+## 运行自研刚体演示
+
+在仓库根目录运行。求解器只需要 Python 3.9 或更新版本的标准库，导入和渲染使用 Blender 4.5。
+
+```sh
+python3 -m sim.run scenes/rigid_body_demo.json
+blender --background --python-exit-code 1 --python blender/import_rigid_cache.py -- \
+  cache/rigid_body_demo.json --preview cache/rigid_body_demo.mp4
+```
+
+第一条命令生成 `cache/rigid_body_demo.json`。第二条生成 `cache/rigid_body_demo.blend` 和 MP4。打开 `.blend` 播放时间线，可以观察左侧球体带动其他球体、上方球体落地回弹、表面条纹随摩擦转动。只需要 Blender 文件时省略 `--preview`。
+
+### 模型和验收
+
+- [示例场景](scenes/rigid_body_demo.json) 设置质量、半径、位置、速度、恢复系数、摩擦和步长。默认按 120 Hz 求解并按 24 fps 输出。缓存帧 0 对应 Blender 第 1 帧，旋转使用 `w, x, y, z` 四元数。
+- [求解器](sim/rigid_body.py) 采用固定步长、迭代冲量和位置修正。支持实心球对球及球对静态平面，水平地面是其特例。法向冲量决定碰撞响应，切向摩擦冲量改变线速度和角速度。
+- 当前用离散接触检测。若可动物体在一个子步内发生明显穿透，检查速度与半径的量级并提高 `substeps`。复杂碰撞几何留到后续阶段。
+- 执行 `python3 -m unittest discover -s tests -v` 验证自由落体、双向碰撞与守恒、落地稳定性、摩擦转动、重叠修正和缓存复现。
 
 ## 项目范围
 
@@ -28,7 +79,7 @@
 
 ## 第 1.1 步 · 项目范围与分镜
 
-当前灰模包含一架原创简模飞机、机库立面、地面、可动道具和一台固定相机。下列三张图取自同一个 Blender 文件，飞机与道具的姿态使用分镜占位关键帧。自研求解器及缓存导入将在后续阶段接入。
+当前灰模包含一架原创简模飞机、机库立面、地面、可动道具和一台固定相机。下列三张图取自同一个 Blender 文件，飞机与道具的姿态使用分镜占位关键帧。
 
 ### 开场 · 第 1 帧
 
