@@ -2,6 +2,20 @@
 
 高等计算机图形学 2026 课程项目，选择 **Topic 3 · Physical Simulation**。
 
+## 快速打开
+
+使用 Blender 4.5 打开场景文件。灰模场景打开后可播放时间线，灯光样张文件打开时停在第 73 帧，可按 `F12` 渲染。
+
+| 文件 | 内容 |
+| --- | --- |
+| [项目实施与验收计划](docs/project-plan.pdf) | 共用排期、各阶段操作和通过标准 |
+| [灰模 Blender 场景](blender/graybox.blend) · [7 秒灰模视频](docs/preview/graybox.mp4) | 24 fps、169 帧，核对开场、接触与落定的节奏 |
+| [灯光样张场景](blender/light_study.blend) · [样张 PNG](docs/lookdev/light-study.png) | 贴地机位、暖色体积光、湿地倒影，可独立打开编辑 |
+
+**当前进度**　项目范围、三张分镜、灰模全段渲染和独立灯光样张已完成。灰模使用占位关键帧，灯光样张用静态体积表现火光。下一阶段先做运动缓存导入，再接入自研刚体模拟。
+
+![低机位灯光样张，暖光照亮机身与湿地面](docs/lookdev/light-study.png)
+
 ## 项目范围
 
 制作一支 6–8 秒、24 fps 的单镜头动画。镜头设在虚构的夜间机库外，依次交代飞机和场地、局部道具接触、道具落定。采用固定机位，先用灰模确认空间与节奏，再逐轮提升灯光、材质和画面细节。
@@ -34,14 +48,14 @@
 
 ![落定灰模，右侧前景看得到散开的道具](docs/storyboard/03-settling.png)
 
-## 打开或重建
+## 重新生成
 
-用 Blender 4.5 打开 [`blender/graybox.blend`](blender/graybox.blend)。时间线的 `Opening`、`Contact` 和 `Settling` 标记对应上述三个分镜。
-
-在仓库根目录运行以下命令，可以重建 `.blend` 与三张分镜图。
+在仓库根目录执行下面的命令。三条命令依次重建灰模场景与分镜、全段预览和独立灯光样张。
 
 ```sh
 blender --background --python-exit-code 1 --python blender/build_graybox.py
+blender --background blender/graybox.blend --python-exit-code 1 --python blender/render_graybox_preview.py
+blender --background blender/graybox.blend --python-exit-code 1 --python blender/build_light_study.py
 ```
 
-命令参数可查阅 [Blender 命令行文档](https://docs.blender.org/manual/en/4.5/advanced/command_line/arguments.html)。
+预览和灯光输出路径见上表。时间线的 `Opening`、`Contact` 和 `Settling` 标记对应三张灰模分镜。命令参数可查阅 [Blender 命令行文档](https://docs.blender.org/manual/en/4.5/advanced/command_line/arguments.html)。
