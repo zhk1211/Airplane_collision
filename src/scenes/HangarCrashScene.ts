@@ -5,6 +5,7 @@ import { buildHangarComplex, HangarBuildResult } from '../scene/HangarBuilder';
 import { buildWetTarmac } from '../scene/TarmacBuilder';
 import { buildLightingRig, LightingRig } from '../vfx/LightingRig';
 import { VfxManager } from '../vfx/VfxManager';
+import { OilSlick } from '../vfx/OilSlick';
 import { CameraDirector } from '../camera/CameraDirector';
 import { SoundEngine } from '../vfx/SoundEngine';
 
@@ -27,6 +28,7 @@ interface TrackedDebris {
 export class HangarCrashScene {
   public readonly scene = new THREE.Scene();
   public readonly vfx: VfxManager;
+  public readonly oilSlick: OilSlick;
   public readonly lighting: LightingRig;
 
   private aircraft: AircraftBuildResult;
@@ -49,6 +51,8 @@ export class HangarCrashScene {
   private glassTriggered = false;
   private noseTriggered = false;
   private fireTriggered = false;
+  private oilSpread = 0;
+  private oilBurn = 0;
 
   // Debug overlays
   public showVelocityVectors = false;
@@ -58,6 +62,7 @@ export class HangarCrashScene {
   private maxVelLines = 260;
 
   constructor(
+    renderer: THREE.WebGLRenderer,
     engine: IPhysicsEngine,
     cameraDirector: CameraDirector,
     sound: SoundEngine
@@ -66,12 +71,14 @@ export class HangarCrashScene {
     this.cameraDirector = cameraDirector;
     this.sound = sound;
 
-    this.scene.background = new THREE.Color('#050a14');
+    this.scene.background = new THREE.Color('#03050a');
 
-    // Build visual environment
-    this.lighting = buildLightingRig(this.scene);
+    // Build visual environment with HDR IBL & multi-shadow lighting
+    this.lighting = buildLightingRig(this.scene, renderer);
     const tarmac = buildWetTarmac();
     this.scene.add(tarmac.root);
+
+    this.oilSlick = new OilSlick(this.scene);
 
     this.hangar = buildHangarComplex();
     this.scene.add(this.hangar.root);
@@ -168,10 +175,13 @@ export class HangarCrashScene {
     this.glassTriggered = false;
     this.noseTriggered = false;
     this.fireTriggered = false;
+    this.oilSpread = 0;
+    this.oilBurn = 0;
     this.debris = [];
 
     this.engine.reset();
     this.vfx.reset();
+    this.oilSlick.reset();
 
     // 1. Static Ground Plane
     this.engine.addBody({
@@ -300,9 +310,10 @@ export class HangarCrashScene {
 
   public stepSimulation(dt: number, silent = false): void {
     if (this.simTime >= TOTAL_DURATION) {
-      // Keep ambient rain, fire flicker, and smoke alive during final aftermath hold
-      this.vfx.update(dt);
-      this.lighting.update(performance.now() * 0.001, this.vfx.currentFireIntensity);
+      // Keep ambient rain, burning fuel slick, fire flicker, and smoke alive during aftermath hold
+      this.vfx.update(dt, this.simTime);
+      this.oilSlick.update(this.simTime, this.oilSpread, this.oilBurn);
+      this.lighting.update(performance.now() * 0.001, this.vfx.currentFireIntensity, this.oilBurn);
       this.sound.updateJetLevel(0, false);
       return;
     }
@@ -355,8 +366,9 @@ export class HangarCrashScene {
           this.cameraDirector.triggerShake(0.75);
           this.sound.playGlassShatter();
         }
-        this.vfx.emitSparkBurst(impactWorld, 140, this.forwardDir.clone().multiplyScalar(10));
-        this.vfx.emitSmokeBurst(impactWorld, 28);
+        this.vfx.emitSparkBurst(impactWorld, 160, this.forwardDir.clone().multiplyScalar(10));
+        this.vfx.emitSplinterBurst(impactWorld, 280, this.forwardDir.clone().multiplyScalar(9));
+        this.vfx.emitSmokeBurst(impactWorld, 24, 0.85);
       }
 
       // Shockwave radius expands rapidly from impact center across frames 61..68
@@ -405,10 +417,15 @@ export class HangarCrashScene {
         this.cameraDirector.triggerShake(1.15);
         this.sound.playHeavyImpact();
       }
-      const noseWorld = new THREE.Vector3(11.5, 3.2, 0).applyQuaternion(quat).add(pos);
-      this.vfx.emitSparkBurst(noseWorld, 190, this.forwardDir.clone().multiplyScalar(8));
-      this.vfx.emitFireBurst(noseWorld, 30);
-      this.vfx.emitSmokeBurst(noseWorld, 36);
+      const noseWorld = new THREE.Vector3(11.2, 3.2, 0).applyQuaternion(quat).add(pos);
+      const wingTankWorld = new THREE.Vector3(3.2, 2.6, 5.2).applyQuaternion(quat).add(pos);
+      this.vfx.emitSparkBurst(noseWorld, 220, this.forwardDir.clone().multiplyScalar(8));
+      this.vfx.emitSplinterBurst(noseWorld, 200, this.forwardDir.clone().multiplyScalar(7));
+      // Towering Tenet-style golden-amber explosion fireball!
+      this.vfx.emitFireBurst(noseWorld, 46, 1.35);
+      this.vfx.emitFireBurst(wingTankWorld, 34, 1.25);
+      this.vfx.emitSmokeBurst(noseWorld, 38, 1.2);
+      this.vfx.emitSmokeBurst(wingTankWorld, 28, 1.15);
 
       for (let i = 0; i < this.debris.length; i++) {
         const d = this.debris[i];
@@ -433,22 +450,43 @@ export class HangarCrashScene {
       }
     }
 
-    // 5. Secondary Engine Scrape Sparks & Sustained Ignition Fire (frames 68..128)
-    if (this.currentFrame >= 68 && this.currentFrame <= 128) {
-      const fireOrigin = new THREE.Vector3(9.6, 2.4, 0.4).applyQuaternion(quat).add(pos);
-      if (!this.fireTriggered && this.currentFrame >= 72) {
+    // 5. Jet-Fuel / Oil Slick Spill + Sustained Towering Fire & Billowing Black Smoke (frames 68..168)
+    if (this.currentFrame >= 68) {
+      // Oil/jet-fuel pours out of ruptured forward hull & wing tank and spreads across wet tarmac
+      const oilT = Math.min(1, (this.simTime - 68 / FPS) / 3.4);
+      this.oilSpread = 1 - Math.pow(1 - oilT, 1.8);
+      // Fire creeps across the spreading oil slick starting at frame 73
+      const burnT = Math.max(0, Math.min(1, (this.simTime - 73 / FPS) / 2.2));
+      this.oilBurn = this.vfx.toggles.fire ? burnT : 0;
+
+      const fireOrigin = new THREE.Vector3(9.4, 2.6, 0.3).applyQuaternion(quat).add(pos);
+      const wingFireOrigin = new THREE.Vector3(2.8, 2.2, 5.4).applyQuaternion(quat).add(pos);
+      const poolFireOrigin = new THREE.Vector3(0.4, 0.45, -13.6);
+
+      if (!this.fireTriggered && this.currentFrame >= 71) {
         this.fireTriggered = true;
-        this.vfx.emitFireBurst(fireOrigin, 36);
+        this.vfx.emitFireBurst(fireOrigin, 38, 1.4);
+        this.vfx.emitFireBurst(wingFireOrigin, 32, 1.3);
       }
-      if (Math.random() < 0.45) {
-        this.vfx.emitFireBurst(fireOrigin, 3);
+
+      // Sustained roaring flames + heavy black smoke rising over the wreckage
+      const decay = this.currentFrame <= 118 ? 1.0 : Math.max(0.42, 1 - (this.currentFrame - 118) / 80);
+      if (Math.random() < 0.62 * decay) {
+        this.vfx.emitFireBurst(fireOrigin, 3, 1.15 * decay);
       }
-      if (Math.random() < 0.35) {
-        this.vfx.emitSmokeBurst(fireOrigin, 2);
+      if (Math.random() < 0.48 * decay) {
+        this.vfx.emitFireBurst(wingFireOrigin, 2, 1.05 * decay);
       }
-      if (this.currentFrame <= 98 && Math.random() < 0.5) {
+      if (this.oilBurn > 0.15 && Math.random() < 0.45) {
+        this.vfx.emitFireBurst(poolFireOrigin, 2, 0.72);
+      }
+      if (Math.random() < 0.55) {
+        this.vfx.emitSmokeBurst(fireOrigin, 2, 1.1);
+        this.vfx.emitSmokeBurst(wingFireOrigin, 1, 1.0);
+      }
+      if (this.currentFrame <= 98 && Math.random() < 0.55) {
         const scrapePt = new THREE.Vector3(4.5, 0.5, 4.8).applyQuaternion(quat).add(pos);
-        this.vfx.emitSparkBurst(scrapePt, 8);
+        this.vfx.emitSparkBurst(scrapePt, 10);
       }
     }
 
@@ -484,8 +522,9 @@ export class HangarCrashScene {
       (this.velLines.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
     }
 
-    // 8. Update VFX & Flickering Lighting
-    this.vfx.update(dt);
-    this.lighting.update(this.simTime, this.vfx.currentFireIntensity);
+    // 8. Update VFX, Spreading Oil Slick & Flickering Shadow-Casting Firelight
+    this.vfx.update(dt, this.simTime);
+    this.oilSlick.update(this.simTime, this.oilSpread, this.oilBurn);
+    this.lighting.update(this.simTime, this.vfx.currentFireIntensity, this.oilBurn);
   }
 }

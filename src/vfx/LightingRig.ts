@@ -3,35 +3,110 @@ import * as THREE from 'three';
 export interface LightingRig {
   root: THREE.Group;
   impactFireLight: THREE.PointLight;
-  update(time: number, fireIntensity: number): void;
+  oilFireLight: THREE.PointLight;
+  update(time: number, fireIntensity: number, oilBurn: number): void;
 }
 
 /**
- * Creates a moody Christopher Nolan / Tenet night lighting setup:
- * - Procedural stormy midnight sky dome shader with subtle horizon airport glow
- * - Cool moonlight directional shadow caster
- * - Warm tungsten hangar atrium interior lighting (backlights shattering glass!)
- * - Crisp cool-white exterior floodlights on side hangars & apron mast
- * - Dynamic flickering orange impact fire point light
+ * Generates a high-dynamic-range procedural Night Airport IBL Environment Map
+ * via PMREMGenerator so metallic aluminum, chrome turbofans, tempered glass shards,
+ * and wet tarmac puddles reflect realistic night sky, floodlight strips, and horizon glow.
  */
-export function buildLightingRig(scene: THREE.Scene): LightingRig {
+export function buildNightEnvironmentMap(renderer: THREE.WebGLRenderer): THREE.Texture {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+
+  const envScene = new THREE.Scene();
+
+  // Deep stormy night sky sphere
+  const skyGeo = new THREE.SphereGeometry(50, 32, 16);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    vertexShader: /* glsl */ `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec3 vDir;
+      void main() {
+        float h = clamp(vDir.y, -1.0, 1.0);
+        vec3 ground = vec3(0.03, 0.04, 0.06);
+        vec3 horizon = vec3(0.16, 0.22, 0.32);
+        vec3 zenith = vec3(0.02, 0.04, 0.09);
+        vec3 col = h >= 0.0
+          ? mix(horizon, zenith, pow(h, 0.55))
+          : mix(horizon * 0.45, ground, pow(-h, 0.5));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  envScene.add(new THREE.Mesh(skyGeo, skyMat));
+
+  // Bright HDR floodlight strips & warm hangar atrium glow panels for crisp metallic specular highlights!
+  const addLightCard = (
+    pos: [number, number, number],
+    size: [number, number],
+    color: string,
+    intensity: number
+  ) => {
+    const mat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(color).multiplyScalar(intensity),
+      side: THREE.DoubleSide,
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size[0], size[1]), mat);
+    m.position.set(...pos);
+    m.lookAt(0, 0, 0);
+    envScene.add(m);
+  };
+
+  // Warm atrium interior glow in -Z
+  addLightCard([0, 8, -28], [26, 8], '#ffbe6b', 3.5);
+  // Cool airport apron floodlight towers
+  addLightCard([-24, 14, -14], [8, 3], '#c8e4ff', 4.8);
+  addLightCard([24, 14, -14], [8, 3], '#c8e4ff', 4.8);
+  addLightCard([28, 18, 10], [6, 3], '#e0f0ff', 5.2);
+  // Subtle moonlit cloud rim overhead-left
+  addLightCard([-18, 32, 18], [18, 10], '#7da8e0', 2.2);
+
+  const rt = pmrem.fromScene(envScene, 0.02);
+  pmrem.dispose();
+  return rt.texture;
+}
+
+/**
+ * Cinema-grade multi-shadow lighting rig:
+ * - 4096x4096 cool moonlight directional shadow caster
+ * - Shadow-casting warm tungsten hangar atrium spotlight
+ * - Shadow-casting dynamic flickering impact & burning-oil fire lights
+ * - Stormy night sky dome with animated drifting storm clouds
+ */
+export function buildLightingRig(scene: THREE.Scene, renderer: THREE.WebGLRenderer): LightingRig {
   const root = new THREE.Group();
   root.name = 'CinematicLightingRig';
 
-  // Atmospheric night mist
-  scene.fog = new THREE.FogExp2('#070d18', 0.0105);
+  // Apply HDR IBL Environment Map for physically-based reflections!
+  scene.environment = buildNightEnvironmentMap(renderer);
+  scene.environmentIntensity = 1.15;
 
-  // 1. Procedural Night Sky Dome
-  const skyGeo = new THREE.SphereGeometry(220, 32, 20);
+  // Deep atmospheric night mist
+  scene.fog = new THREE.FogExp2('#060b14', 0.0095);
+
+  // 1. Procedural Stormy Night Sky Dome
+  const skyGeo = new THREE.SphereGeometry(220, 40, 24);
+  const skyUniforms = {
+    uTime: { value: 0 },
+    uTopColor: { value: new THREE.Color('#020306') },
+    uMidColor: { value: new THREE.Color('#060b14') },
+    uHorizonColor: { value: new THREE.Color('#101926') },
+    uWarmGlow: { value: new THREE.Color('#2e1c0e') },
+  };
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
-    uniforms: {
-      uTopColor: { value: new THREE.Color('#040812') },
-      uMidColor: { value: new THREE.Color('#0e1c30') },
-      uHorizonColor: { value: new THREE.Color('#1d2e44') },
-      uWarmGlow: { value: new THREE.Color('#2d2520') },
-    },
+    uniforms: skyUniforms,
     vertexShader: /* glsl */ `
       varying vec3 vWorldPos;
       void main() {
@@ -41,6 +116,7 @@ export function buildLightingRig(scene: THREE.Scene): LightingRig {
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform float uTime;
       uniform vec3 uTopColor;
       uniform vec3 uMidColor;
       uniform vec3 uHorizonColor;
@@ -54,75 +130,94 @@ export function buildLightingRig(scene: THREE.Scene): LightingRig {
         vec2 i = floor(p);
         vec2 f = fract(p);
         f = f * f * (3.0 - 2.0 * f);
-        float a = hash(i);
-        float b = hash(i + vec2(1.0, 0.0));
-        float c = hash(i + vec2(0.0, 1.0));
-        float d = hash(i + vec2(1.0, 1.0));
-        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        return mix(
+          mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * noise(p);
+          p *= 2.05;
+          a *= 0.5;
+        }
+        return v;
       }
 
       void main() {
         vec3 dir = normalize(vWorldPos);
         float h = clamp(dir.y, 0.0, 1.0);
-        vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.25, h));
-        col = mix(col, uTopColor, smoothstep(0.22, 0.78, h));
+        vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.28, h));
+        col = mix(col, uTopColor, smoothstep(0.24, 0.80, h));
 
-        // Subtle moonlit storm cloud bands
-        vec2 uv = dir.xz / (dir.y + 0.22) * 1.4;
-        float n = noise(uv * 2.2) * 0.6 + noise(uv * 5.0) * 0.4;
-        float cloud = smoothstep(0.45, 0.85, n) * smoothstep(0.02, 0.25, h) * (1.0 - smoothstep(0.55, 0.95, h));
-        col += vec3(0.06, 0.09, 0.14) * cloud;
+        // Layered moonlit storm clouds drifting slowly
+        vec2 uv = dir.xz / (dir.y + 0.24) * 1.15 + vec2(uTime * 0.012, uTime * 0.005);
+        float n = fbm(uv * 1.8);
+        float cloud = smoothstep(0.38, 0.82, n) * smoothstep(0.02, 0.22, h) * (1.0 - smoothstep(0.6, 0.96, h));
+        col += vec3(0.07, 0.11, 0.17) * cloud;
 
-        // Subtle warm airport horizon glow near ground
+        // Warm airport horizon haze
         float horizonGlow = exp(-abs(dir.y) * 14.0);
-        col += uWarmGlow * horizonGlow * 0.45;
+        col += uWarmGlow * horizonGlow * 0.42;
 
         gl_FragColor = vec4(col, 1.0);
       }
     `,
   });
-  const skyDome = new THREE.Mesh(skyGeo, skyMat);
-  root.add(skyDome);
+  root.add(new THREE.Mesh(skyGeo, skyMat));
 
-  // 2. Ambient & Hemisphere Night Fill
-  const hemi = new THREE.HemisphereLight('#5c82b8', '#141923', 0.75);
-  root.add(hemi);
+  // 2. Subtle Night Hemisphere Fill
+  root.add(new THREE.HemisphereLight('#4b70a3', '#0e131b', 0.48));
 
-  // 3. Cool Moonlight Directional Key Light with Shadows
-  const moonLight = new THREE.DirectionalLight('#9cc2f5', 1.65);
-  moonLight.position.set(-28, 38, 24);
+  // 3. High-Resolution 4096x4096 Cool Moonlight Key Light
+  const moonLight = new THREE.DirectionalLight('#9bc3f8', 1.45);
+  moonLight.position.set(-28, 42, 26);
   moonLight.castShadow = true;
-  moonLight.shadow.mapSize.set(2048, 2048);
+  moonLight.shadow.mapSize.set(4096, 4096);
   moonLight.shadow.camera.near = 5;
-  moonLight.shadow.camera.far = 110;
-  moonLight.shadow.camera.left = -45;
-  moonLight.shadow.camera.right = 45;
-  moonLight.shadow.camera.top = 35;
+  moonLight.shadow.camera.far = 120;
+  moonLight.shadow.camera.left = -46;
+  moonLight.shadow.camera.right = 46;
+  moonLight.shadow.camera.top = 36;
   moonLight.shadow.camera.bottom = -20;
-  moonLight.shadow.bias = -0.0005;
+  moonLight.shadow.bias = -0.00035;
+  moonLight.shadow.normalBias = 0.025;
   root.add(moonLight);
 
-  // Subtle rim light from behind-right to outline fuselage & tail fin
-  const rimLight = new THREE.DirectionalLight('#60a5fa', 0.75);
-  rimLight.position.set(30, 18, -32);
+  // Crisp cool cyan back-rim light separating fuselage & tail silhouette
+  const rimLight = new THREE.DirectionalLight('#60a5fa', 0.85);
+  rimLight.position.set(32, 18, -34);
   root.add(rimLight);
 
-  // 4. Warm Tungsten Interior Hangar Atrium Lights (dramatic warm-vs-cool contrast!)
-  const atriumLightPositions: Array<[number, number, number, number]> = [
-    [-3.5, 9.8, -23.0, 95],
-    [2.2, 9.8, -23.0, 120],
-    [7.8, 9.8, -23.0, 95],
-    [2.0, 9.5, -32.0, 85],
+  // 4. Warm Tungsten Interior Hangar Atrium Lights (center light casts real shadows through glass mullions!)
+  const atriumSpot = new THREE.SpotLight('#ffba66', 180, 48, Math.PI / 2.2, 0.65, 1.45);
+  atriumSpot.position.set(2.2, 11.2, -24.5);
+  atriumSpot.castShadow = true;
+  atriumSpot.shadow.mapSize.set(2048, 2048);
+  atriumSpot.shadow.bias = -0.0005;
+  const atriumTarget = new THREE.Object3D();
+  atriumTarget.position.set(2.0, 0.5, -14.0);
+  root.add(atriumTarget);
+  atriumSpot.target = atriumTarget;
+  root.add(atriumSpot);
+
+  const atriumFillPositions: Array<[number, number, number, number]> = [
+    [-4.2, 9.8, -23.0, 68],
+    [8.2, 9.8, -23.0, 68],
+    [2.0, 9.5, -33.0, 75],
   ];
-  for (const [x, y, z, intensity] of atriumLightPositions) {
-    const pt = new THREE.PointLight('#ffbe6b', intensity, 34, 1.55);
+  for (const [x, y, z, intensity] of atriumFillPositions) {
+    const pt = new THREE.PointLight('#ffbd69', intensity, 32, 1.55);
     pt.position.set(x, y, z);
     root.add(pt);
   }
 
-  // 5. Cool-White Exterior Apron Floodlights (mounted on side hangars & right mast)
+  // 5. Controlled Cool-White Exterior Floodlights (no tarmac glare blowouts)
   const addFlood = (px: number, py: number, pz: number, tx: number, ty: number, tz: number, intensity: number) => {
-    const spot = new THREE.SpotLight('#d8ecff', intensity, 65, Math.PI / 3.2, 0.7, 1.45);
+    const spot = new THREE.SpotLight('#d8ecff', intensity, 62, Math.PI / 3.4, 0.72, 1.55);
     spot.position.set(px, py, pz);
     const target = new THREE.Object3D();
     target.position.set(tx, ty, tz);
@@ -130,33 +225,49 @@ export function buildLightingRig(scene: THREE.Scene): LightingRig {
     spot.target = target;
     root.add(spot);
   };
+  addFlood(-13.5, 8.3, -16.5, -10, 0, -4, 34);
+  addFlood(17.5, 7.9, -15.9, 10, 0, -4, 36);
+  addFlood(27.0, 15.2, -6.2, 4, 2, -16, 58);
 
-  addFlood(-13.5, 8.3, -16.5, -10, 0, -4, 38);
-  addFlood(17.5, 7.9, -15.9, 10, 0, -4, 42);
-  addFlood(27.0, 15.2, -6.2, 4, 2, -16, 65);
-
-  // 6. Dynamic Impact Fire / Ignition Point Light
-  const impactFireLight = new THREE.PointLight('#ff5a14', 0, 28, 1.85);
-  impactFireLight.position.set(2.5, 3.2, -16.5);
+  // 6. Shadow-Casting Dynamic Impact Fire Light (Tenet IMAX golden-amber explosion wash!)
+  const impactFireLight = new THREE.PointLight('#ff8a1f', 0, 56, 1.45);
+  impactFireLight.position.set(2.4, 4.2, -15.5);
+  impactFireLight.castShadow = true;
+  impactFireLight.shadow.mapSize.set(1024, 1024);
+  impactFireLight.shadow.bias = -0.001;
   root.add(impactFireLight);
+
+  // 7. Secondary Low Ground Burning-Fuel Pool Light (illuminates wet tarmac & underbelly!)
+  const oilFireLight = new THREE.PointLight('#ff5e08', 0, 34, 1.55);
+  oilFireLight.position.set(0.2, 1.1, -12.8);
+  root.add(oilFireLight);
 
   scene.add(root);
 
   return {
     root,
     impactFireLight,
-    update(time: number, fireIntensity: number) {
+    oilFireLight,
+    update(time: number, fireIntensity: number, oilBurn: number) {
+      skyUniforms.uTime.value = time;
+
       if (fireIntensity <= 0.001) {
         impactFireLight.intensity = 0;
-        return;
+      } else {
+        const flicker =
+          0.78 +
+          0.13 * Math.sin(time * 26.0) +
+          0.08 * Math.sin(time * 41.3 + 1.1) +
+          0.05 * Math.cos(time * 15.7);
+        impactFireLight.intensity = fireIntensity * 155 * flicker;
       }
-      // Organic multi-frequency fire flicker
-      const flicker =
-        0.78 +
-        0.14 * Math.sin(time * 27.0) +
-        0.08 * Math.sin(time * 43.7 + 1.3) +
-        0.06 * Math.cos(time * 13.3);
-      impactFireLight.intensity = fireIntensity * 85 * flicker;
+
+      if (oilBurn <= 0.001) {
+        oilFireLight.intensity = 0;
+      } else {
+        const f2 = 0.8 + 0.12 * Math.sin(time * 19.0 + 2.4) + 0.08 * Math.cos(time * 33.1);
+        oilFireLight.intensity = oilBurn * 95 * f2;
+      }
     },
   };
 }

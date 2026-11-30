@@ -19,29 +19,30 @@ export function buildWetTarmac(): TarmacBuildResult {
   const root = new THREE.Group();
   root.name = 'WetTarmac';
 
-  // 1. Real-time planar mirror reflector
+  // 1. High-Res 2048x2048 Real-Time Planar Mirror Reflector
   const reflectorGeo = new THREE.PlaneGeometry(180, 140);
   const reflector = new Reflector(reflectorGeo, {
     clipBias: 0.004,
-    textureWidth: 1024,
-    textureHeight: 1024,
-    color: 0x4b5d73,
+    textureWidth: 2048,
+    textureHeight: 2048,
+    color: 0x425369,
   });
   reflector.rotation.x = -Math.PI / 2;
   reflector.position.set(0, 0.0, -8);
   root.add(reflector);
 
-  // 2. Textured wet asphalt overlay (lets planar reflection shine through puddles!)
+  // 2. Textured wet asphalt overlay (real-time Reflector provides crisp reflections; low envMapIntensity avoids fake IBL glare!)
   const tex = createWetTarmacTextures();
   const asphaltMat = new THREE.MeshStandardMaterial({
     map: tex.map,
     bumpMap: tex.bumpMap,
-    bumpScale: 0.03,
+    bumpScale: 0.035,
     roughnessMap: tex.roughnessMap,
-    roughness: 0.32,
-    metalness: 0.22,
+    roughness: 0.58,
+    metalness: 0.08,
+    envMapIntensity: 0.22,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.68,
   });
 
   const asphaltPlane = new THREE.Mesh(new THREE.PlaneGeometry(180, 140), asphaltMat);

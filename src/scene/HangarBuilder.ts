@@ -80,16 +80,18 @@ export function buildHangarComplex(): HangarBuildResult {
   });
 
   const shardGlassMat = new THREE.MeshPhysicalMaterial({
-    color: '#5fa4cc',
-    emissive: '#102436',
-    emissiveIntensity: 0.35,
-    roughness: 0.06,
-    metalness: 0.18,
+    color: '#9ec8df',
+    roughness: 0.04,
+    metalness: 0.05,
+    transmission: 0.68,
+    thickness: 0.08,
+    ior: 1.52,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.62,
     reflectivity: 1.0,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
+    clearcoatRoughness: 0.03,
+    envMapIntensity: 2.2,
     side: THREE.DoubleSide,
   });
 
@@ -265,68 +267,121 @@ export function buildHangarComplex(): HangarBuildResult {
         pane.position.set(bx, by, facadeZ);
         root.add(pane);
       } else {
-        // FRACTURABLE BAY: Subdivide into a 2x2 grid where each cell splits diagonally
-        // into 2 sharp jagged triangular tempered-glass shards (8 jagged shards/bay = 120 shards!)
-        const subX = 2;
-        const subY = 2;
-        const sw = (bayW - 0.16) / subX;
-        const sh = (bayH - 0.16) / subY;
+        // FRACTURABLE BAY: True 2D Clipped Voronoi Tessellation!
+        // Generates 10 irregular 4-to-7-sided jagged tempered-glass shards per bay (150 organic shards!)
+        const innerW = bayW - 0.16;
+        const innerH = bayH - 0.16;
+        const hw = innerW * 0.5;
+        const hh = innerH * 0.5;
 
-        for (let sy = 0; sy < subY; sy++) {
-          for (let sx = 0; sx < subX; sx++) {
-            const cx = bx - (bayW - 0.16) * 0.5 + (sx + 0.5) * sw;
-            const cy = by - (bayH - 0.16) * 0.5 + (sy + 0.5) * sh;
-            const flip = (sx + sy + c + r) % 2 === 0;
-            const hw = sw * 0.49;
-            const hh = sh * 0.49;
+        // Deterministic jittered Voronoi seeds inside [-hw, hw] x [-hh, hh]
+        const numSites = 10;
+        const sites: Array<[number, number]> = [];
+        for (let i = 0; i < numSites; i++) {
+          const seed = (c * 31 + r * 17 + i * 53 + 7);
+          const rx = Math.sin(seed * 12.9898) * 43758.5453;
+          const ry = Math.sin(seed * 78.233) * 43758.5453;
+          const ux = (rx - Math.floor(rx)) * 0.88 + 0.06;
+          const uy = (ry - Math.floor(ry)) * 0.88 + 0.06;
+          sites.push([(ux - 0.5) * innerW, (uy - 0.5) * innerH]);
+        }
 
-            const tris: Array<Array<[number, number]>> = flip
-              ? [
-                  [[-hw, -hh], [hw, -hh], [hw, hh]],
-                  [[-hw, -hh], [hw, hh], [-hw, hh]],
-                ]
-              : [
-                  [[-hw, -hh], [hw, -hh], [-hw, hh]],
-                  [[hw, -hh], [hw, hh], [-hw, hh]],
-                ];
-
-            for (const tri of tris) {
-              // Centroid in local cell space
-              const mx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3;
-              const my = (tri[0][1] + tri[1][1] + tri[2][1]) / 3;
-
-              const shape = new THREE.Shape();
-              shape.moveTo(tri[0][0] - mx, tri[0][1] - my);
-              shape.lineTo(tri[1][0] - mx, tri[1][1] - my);
-              shape.lineTo(tri[2][0] - mx, tri[2][1] - my);
-              shape.closePath();
-
-              const geo = new THREE.ExtrudeGeometry(shape, {
-                depth: 0.06,
-                bevelEnabled: false,
-              });
-              geo.translate(0, 0, -0.03);
-
-              const mesh = new THREE.Mesh(geo, shardGlassMat);
-              const px = cx + mx;
-              const py = cy + my;
-              mesh.position.set(px, py, facadeZ);
-              mesh.castShadow = true;
-
-              const dist = Math.hypot(px - impactPoint.x, (py - impactPoint.y) * 1.15);
-
-              shards.push({
-                id: `glass_${shardIdx++}`,
-                mesh,
-                initialPosition: mesh.position.clone(),
-                initialQuaternion: new THREE.Quaternion(),
-                halfExtents: [sw * 0.36, sh * 0.36, 0.05],
-                mass: 5.5,
-                kind: 'glass',
-                distFromImpact: dist,
-              });
+        // Clip initial bay rectangle against perpendicular bisector of every other site
+        const clipPolygon = (
+          poly: Array<[number, number]>,
+          px: number,
+          py: number,
+          nx: number,
+          ny: number
+        ): Array<[number, number]> => {
+          const out: Array<[number, number]> = [];
+          const len = poly.length;
+          if (len === 0) return out;
+          for (let i = 0; i < len; i++) {
+            const a = poly[i];
+            const b = poly[(i + 1) % len];
+            const da = (a[0] - px) * nx + (a[1] - py) * ny;
+            const db = (b[0] - px) * nx + (b[1] - py) * ny;
+            if (da <= 0) {
+              out.push(a);
+              if (db > 0) {
+                const t = da / (da - db);
+                out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+              }
+            } else if (db <= 0) {
+              const t = da / (da - db);
+              out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
             }
           }
+          return out;
+        };
+
+        for (let i = 0; i < numSites; i++) {
+          let poly: Array<[number, number]> = [
+            [-hw, -hh],
+            [hw, -hh],
+            [hw, hh],
+            [-hw, hh],
+          ];
+          const [sx, sy] = sites[i];
+          for (let j = 0; j < numSites; j++) {
+            if (i === j) continue;
+            const [ox, oy] = sites[j];
+            const mx = (sx + ox) * 0.5;
+            const my = (sy + oy) * 0.5;
+            poly = clipPolygon(poly, mx, my, ox - sx, oy - sy);
+            if (poly.length < 3) break;
+          }
+          if (poly.length < 3) continue;
+
+          // Compute centroid & bounding half-extents
+          let cx = 0;
+          let cy = 0;
+          for (const pt of poly) {
+            cx += pt[0];
+            cy += pt[1];
+          }
+          cx /= poly.length;
+          cy /= poly.length;
+
+          let maxDx = 0.08;
+          let maxDy = 0.08;
+          const shape = new THREE.Shape();
+          poly.forEach((pt, idx) => {
+            const lx = (pt[0] - cx) * 0.97;
+            const ly = (pt[1] - cy) * 0.97;
+            maxDx = Math.max(maxDx, Math.abs(lx));
+            maxDy = Math.max(maxDy, Math.abs(ly));
+            if (idx === 0) shape.moveTo(lx, ly);
+            else shape.lineTo(lx, ly);
+          });
+          shape.closePath();
+
+          // Razor-thin 2.5cm tempered architectural glass shard!
+          const geo = new THREE.ExtrudeGeometry(shape, {
+            depth: 0.026,
+            bevelEnabled: false,
+          });
+          geo.translate(0, 0, -0.013);
+
+          const mesh = new THREE.Mesh(geo, shardGlassMat);
+          const px = bx + cx;
+          const py = by + cy;
+          mesh.position.set(px, py, facadeZ);
+          mesh.castShadow = true;
+
+          const dist = Math.hypot(px - impactPoint.x, (py - impactPoint.y) * 1.12);
+
+          shards.push({
+            id: `glass_${shardIdx++}`,
+            mesh,
+            initialPosition: mesh.position.clone(),
+            initialQuaternion: new THREE.Quaternion(),
+            halfExtents: [maxDx * 0.72, maxDy * 0.72, 0.03],
+            mass: Math.max(1.8, maxDx * maxDy * 14.0),
+            kind: 'glass',
+            distFromImpact: dist,
+          });
         }
       }
     }

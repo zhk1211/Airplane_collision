@@ -43,7 +43,7 @@ async function bootstrap() {
   );
   const sound = new SoundEngine();
 
-  const hangarScene = new HangarCrashScene(currentEngine, cameraDirector, sound);
+  const hangarScene = new HangarCrashScene(renderer, currentEngine, cameraDirector, sound);
   const sandboxScene = new SandboxScene(customEngine);
 
   const postFX = new PostProcessingPipeline(
@@ -291,7 +291,7 @@ async function bootstrap() {
     const chunks: BlobPart[] = [];
     const recorder = new MediaRecorder(combinedStream, {
       ...(mimeType ? { mimeType } : {}),
-      videoBitsPerSecond: 8_000_000,
+      videoBitsPerSecond: 14_000_000,
     });
 
     recorder.ondataavailable = (ev) => {
@@ -424,7 +424,10 @@ async function bootstrap() {
     }
 
     if (mode === 'hangar') {
-      if (isPlaying) {
+      if (isRecordingVideo) {
+        // Offline HQ deterministic frame stepping (exact 1/30s per rendered frame, zero dropped frames!)
+        hangarScene.stepSimulation(1 / 30);
+      } else if (isPlaying) {
         accumulator += rawDt * timeScale;
         let substeps = 0;
         while (accumulator >= fixedDt && substeps < 4) {
@@ -433,8 +436,8 @@ async function bootstrap() {
           substeps++;
         }
       } else {
-        // Keep subtle rain/fire glow alive while paused
-        hangarScene.lighting.update(now * 0.001, hangarScene.vfx.currentFireIntensity);
+        // Keep subtle fire flicker alive while paused
+        hangarScene.lighting.update(now * 0.001, hangarScene.vfx.currentFireIntensity, 0.5);
       }
 
       cameraDirector.update(rawDt, hangarScene.simTime);

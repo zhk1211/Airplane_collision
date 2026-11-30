@@ -267,7 +267,7 @@ export function buildAircraft(): AircraftBuildResult {
   root.add(intactNoseGroup);
 
   // 5. Pre-Fractured Nose Cone & Forward Cockpit Assembly (x = +9.2 to +14.8)
-  // Built as 28 individual beveled curved/panel chunks that detach on frame 67!
+  // Built as 28 THIN, CURVED, JAGGED aluminum skin sheets & bent structural plates (no blocky voxels!)
   const noseChunks: NoseChunkSpec[] = [];
   const noseRings = [
     { x0: 9.2, x1: 10.65, r0: 1.92, r1: 1.72, segs: 8, yOff: 0.05, hasCockpit: true },
@@ -275,6 +275,45 @@ export function buildAircraft(): AircraftBuildResult {
     { x0: 12.15, x1: 13.55, r0: 1.32, r1: 0.78, segs: 6, yOff: -0.32, hasCockpit: false },
     { x0: 13.55, x1: 14.75, r0: 0.78, r1: 0.18, segs: 4, yOff: -0.46, hasCockpit: false },
   ];
+
+  const scorchedSheetMat = new THREE.MeshStandardMaterial({
+    color: '#c8d2de',
+    roughness: 0.34,
+    metalness: 0.58,
+    side: THREE.DoubleSide,
+  });
+
+  /** Builds a thin, curved, jagged-edge torn aircraft aluminum sheet */
+  const buildTornHullSheet = (
+    length: number,
+    arcWidth: number,
+    curvatureRadius: number,
+    seed: number
+  ): THREE.BufferGeometry => {
+    const geo = new THREE.PlaneGeometry(length, arcWidth, 4, 4);
+    const pos = geo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i);
+      let y = pos.getY(i);
+      // Curve along fuselage circumference
+      const theta = y / Math.max(0.6, curvatureRadius);
+      const zCurve = Math.cos(theta) * curvatureRadius - curvatureRadius;
+      const yCurve = Math.sin(theta) * curvatureRadius;
+
+      // Irregular jagged torn edges + crumpled sheet metal denting
+      const isEdge = Math.abs(x) > length * 0.42 || Math.abs(y) > arcWidth * 0.42;
+      const n1 = Math.sin(i * 17.3 + seed * 9.1);
+      const n2 = Math.cos(i * 29.7 + seed * 5.3);
+      if (isEdge) {
+        x += n1 * length * 0.16;
+        y += n2 * arcWidth * 0.14;
+      }
+      const dent = n1 * n2 * 0.08;
+      pos.setXYZ(i, x, zCurve + dent, yCurve);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  };
 
   let chunkIdx = 0;
   for (let rIdx = 0; rIdx < noseRings.length; rIdx++) {
@@ -287,21 +326,18 @@ export function buildAircraft(): AircraftBuildResult {
       const a0 = (s / ringSpec.segs) * Math.PI * 2;
       const a1 = ((s + 1) / ringSpec.segs) * Math.PI * 2;
       const aMid = (a0 + a1) * 0.5;
-      const arcW = Math.max(0.32, (2 * Math.PI * avgR) / ringSpec.segs * 0.96);
+      const arcW = Math.max(0.38, (2 * Math.PI * avgR) / ringSpec.segs * 0.94);
 
-      // Slightly thicker curved panel box
-      const thickness = 0.22;
-      const geo = new THREE.BoxGeometry(len * 0.97, thickness, arcW);
+      const geo = buildTornHullSheet(len * 0.96, arcW, avgR, chunkIdx + 1);
 
-      // Cockpit upper panels get dark glass tint, nose tip gets dark radome cone
-      let mat: THREE.Material = satinWhiteMat;
+      let mat: THREE.Material = scorchedSheetMat;
       const sinA = Math.sin(aMid);
       if (rIdx === 3) {
-        mat = darkMetalMat; // Weather radar radome tip
+        mat = darkMetalMat;
       } else if (ringSpec.hasCockpit && sinA > 0.45) {
-        mat = cockpitGlassMat; // Cockpit windshield panels
+        mat = cockpitGlassMat;
       } else if (sinA < -0.35) {
-        mat = wingMat; // Metallic belly panels
+        mat = wingMat;
       }
 
       const mesh = new THREE.Mesh(geo, mat);
@@ -311,7 +347,6 @@ export function buildAircraft(): AircraftBuildResult {
       const py = fuselageY + ringSpec.yOff + Math.sin(aMid) * avgR;
       const pz = Math.cos(aMid) * avgR;
 
-      // Orient panel tangent to the nose cone
       const slopeAngle = Math.atan2(ringSpec.r0 - ringSpec.r1, len);
       const localQuat = new THREE.Quaternion();
       const euler = new THREE.Euler(aMid - Math.PI / 2, 0, -slopeAngle * Math.sin(aMid), 'XYZ');
@@ -331,26 +366,26 @@ export function buildAircraft(): AircraftBuildResult {
         id: `nose_${chunkIdx++}`,
         mesh,
         localOffset,
-        halfExtents: [len * 0.45, thickness * 0.5, arcW * 0.45],
-        mass: 45 + (3 - rIdx) * 20,
+        halfExtents: [len * 0.42, 0.06, arcW * 0.42],
+        mass: 32 + (3 - rIdx) * 14,
         radialDir,
       });
     }
   }
 
-  // Add upper cockpit crown cap chunk
-  const crownGeo = new THREE.BoxGeometry(2.1, 0.72, 2.05);
+  // Add bent curved cockpit crown panel
+  const crownGeo = buildTornHullSheet(2.1, 1.85, 1.35, 99);
   const crownMesh = new THREE.Mesh(crownGeo, cockpitGlassMat);
   crownMesh.castShadow = true;
-  const crownOffset = new THREE.Vector3(9.85, fuselageY + 1.72, 0);
+  const crownOffset = new THREE.Vector3(9.85, fuselageY + 1.65, 0);
   crownMesh.position.copy(crownOffset);
   crownMesh.rotation.z = -0.32;
   noseChunks.push({
     id: `nose_${chunkIdx++}`,
     mesh: crownMesh,
     localOffset: crownOffset,
-    halfExtents: [1.0, 0.35, 1.0],
-    mass: 85,
+    halfExtents: [0.95, 0.08, 0.85],
+    mass: 60,
     radialDir: new THREE.Vector3(0.45, 0.85, 0.12).normalize(),
   });
 
