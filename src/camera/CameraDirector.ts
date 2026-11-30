@@ -147,9 +147,9 @@ export class CameraDirector {
         desiredTarget = toWorld(new THREE.Vector3(18.0, 4.4, -2.5));
         desiredFov = 46;
       } else if (cut === 2) {
-        // Cut 2: Inside 747 Cockpit POV — crystal-clear view over glareshield & center pillar straight into Hangar 04!
-        desiredPos = toWorld(new THREE.Vector3(10.05, 4.78, 0.28));
-        desiredTarget = toWorld(new THREE.Vector3(28.0, 4.35, 0.0));
+        // Cut 2: Inside 747 Cockpit POV — 100% unobstructed view over glareshield & center pillar into Hangar 04!
+        desiredPos = toWorld(new THREE.Vector3(10.88, 4.92, 0.28));
+        desiredTarget = toWorld(new THREE.Vector3(32.0, 4.4, 0.0));
         desiredFov = 54;
       } else if (cut === 3) {
         // Cut 3: Iconic Tenet Low-Angle Wet Tarmac Fireball Hero Shot (Tenet_clip 00:08–00:10)
@@ -170,8 +170,8 @@ export class CameraDirector {
         desiredFov = 50;
       }
     } else if (this.preset === 'cockpit') {
-      desiredPos = toWorld(new THREE.Vector3(10.05, 4.78, 0.28));
-      desiredTarget = toWorld(new THREE.Vector3(28.0, 4.35, 0.0));
+      desiredPos = toWorld(new THREE.Vector3(10.88, 4.92, 0.28));
+      desiredTarget = toWorld(new THREE.Vector3(32.0, 4.4, 0.0));
       desiredFov = 54;
       instantCut = true;
     } else if (this.preset === 'wing') {

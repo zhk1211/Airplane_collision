@@ -277,9 +277,9 @@ export function buildAircraft(): AircraftBuildResult {
   windshield.position.set(9.55, fuselageY + 1.4, 0);
   intactNoseGroup.add(windshield);
 
-  // 3D Cockpit Interior (positioned right behind the clear windshield for unobstructed Tenet Cockpit POV!)
+  // 3D Cockpit Interior (mounted cleanly at x=10.85 ahead of opaque brow so Cockpit POV has 100% clear view!)
   const cockpitInterior = new THREE.Group();
-  cockpitInterior.position.set(10.15, fuselageY + 1.25, 0);
+  cockpitInterior.position.set(10.85, fuselageY + 1.38, 0);
   const dashMat = new THREE.MeshStandardMaterial({ color: '#141921', roughness: 0.75, metalness: 0.25 });
   const gaugeMat = new THREE.MeshBasicMaterial({ color: '#ff9b38' });
   const cyanGaugeMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
