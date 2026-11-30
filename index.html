@@ -64,6 +64,9 @@
         <button id="btn-screenshot" class="hud-btn" title="Download PNG Snapshot">
           📷 Snapshot
         </button>
+        <button id="btn-record" class="hud-btn primary" title="Auto-record full 7s crash shot to video">
+          🎥 Export Video
+        </button>
       </div>
     </div>
 
@@ -144,6 +147,12 @@
 
     <!-- Subtle hint when HUD is hidden -->
     <div id="cinema-hint" class="hidden">Press <strong>H</strong> to show controls · <strong>R</strong> to replay · <strong>Space</strong> to pause</div>
+
+    <!-- Live Video Recording Indicator -->
+    <div id="rec-indicator" class="hidden">
+      <span class="rec-dot"></span>
+      <span id="rec-text">REC · 000 / 168</span>
+    </div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -74,6 +74,9 @@ async function bootstrap() {
   const btnAudio = document.getElementById('btn-audio')!;
   const btnCinema = document.getElementById('btn-cinema')!;
   const btnScreenshot = document.getElementById('btn-screenshot')!;
+  const btnRecord = document.getElementById('btn-record')!;
+  const recIndicator = document.getElementById('rec-indicator')!;
+  const recText = document.getElementById('rec-text')!;
   const btnSceneHangar = document.getElementById('btn-scene-hangar')!;
   const btnSceneSandbox = document.getElementById('btn-scene-sandbox')!;
   const btnSolverRapier = document.getElementById('btn-solver-rapier')!;
@@ -220,6 +223,110 @@ async function bootstrap() {
     link.click();
   });
 
+  // One-Click HD Video Export (full 7s crash sequence + synced Web Audio)
+  let activeRecorder: MediaRecorder | null = null;
+  let isRecordingVideo = false;
+  let recEndTimer = 0;
+  let wasCinemaBeforeRec = false;
+
+  const stopVideoExport = () => {
+    if (!isRecordingVideo) return;
+    isRecordingVideo = false;
+    recEndTimer = 0;
+    recIndicator.classList.add('hidden');
+    btnRecord.textContent = '🎥 Export Video';
+    btnRecord.classList.remove('active');
+    if (!wasCinemaBeforeRec) {
+      document.body.classList.remove('cinema-mode');
+    }
+    if (activeRecorder && activeRecorder.state !== 'inactive') {
+      activeRecorder.stop();
+    }
+    activeRecorder = null;
+  };
+
+  const startVideoExport = () => {
+    if (isRecordingVideo) {
+      stopVideoExport();
+      return;
+    }
+    if (typeof MediaRecorder === 'undefined') {
+      alert('Your browser does not support MediaRecorder video export.');
+      return;
+    }
+
+    if (mode !== 'hangar') {
+      switchMode('hangar');
+    }
+
+    // Reset to frame 0 at 1x speed in clean Cinema Mode
+    timeScale = 1.0;
+    document.querySelectorAll('.speed-btn').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-speed') === '1');
+    });
+    wasCinemaBeforeRec = document.body.classList.contains('cinema-mode');
+    document.body.classList.add('cinema-mode');
+
+    // Capture WebGL canvas + synthesized audio track
+    const canvasStream = renderer.domElement.captureStream(30);
+    const tracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()];
+    const audioStream = sound.getRecordingAudioStream();
+    if (audioStream) {
+      btnAudio.textContent = '🔊 Audio On';
+      btnAudio.classList.add('active');
+      tracks.push(...audioStream.getAudioTracks());
+    }
+    const combinedStream = new MediaStream(tracks);
+
+    const mimeCandidates = [
+      'video/mp4;codecs=avc1,mp4a.40.2',
+      'video/mp4',
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm',
+    ];
+    const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+    const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+
+    const chunks: BlobPart[] = [];
+    const recorder = new MediaRecorder(combinedStream, {
+      ...(mimeType ? { mimeType } : {}),
+      videoBitsPerSecond: 8_000_000,
+    });
+
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+    };
+    recorder.onstop = () => {
+      const blob = new Blob(chunks, { type: mimeType || `video/${ext}` });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `oslo_freeport_hangar_crash.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    };
+
+    hangarScene.resetSimulation();
+    isPlaying = true;
+    updatePlayButton();
+    accumulator = 0;
+
+    isRecordingVideo = true;
+    recEndTimer = 0;
+    activeRecorder = recorder;
+    recIndicator.classList.remove('hidden');
+    recText.textContent = `REC · 000 / ${TOTAL_FRAMES}`;
+    btnRecord.textContent = '⏹ Stop Rec';
+    btnRecord.classList.add('active');
+
+    recorder.start(200);
+  };
+
+  btnRecord.addEventListener('click', startVideoExport);
+
   // VFX Toggles
   (document.getElementById('fx-fire') as HTMLInputElement).addEventListener('change', (e) => {
     hangarScene.vfx.toggles.fire = (e.target as HTMLInputElement).checked;
@@ -344,6 +451,17 @@ async function bootstrap() {
       statTime.textContent = `${hangarScene.simTime.toFixed(2)} s`;
       statBodies.textContent = String(currentEngine.getActiveDynamicCount());
       slider.value = String(hangarScene.currentFrame);
+
+      // Update live video recording progress & auto-stop after aftermath hold
+      if (isRecordingVideo) {
+        recText.textContent = `REC · ${String(hangarScene.currentFrame).padStart(3, '0')} / ${TOTAL_FRAMES}`;
+        if (hangarScene.currentFrame >= TOTAL_FRAMES) {
+          recEndTimer += rawDt;
+          if (recEndTimer >= 0.45) {
+            stopVideoExport();
+          }
+        }
+      }
     } else {
       sandboxScene.step(fixedDt);
       cameraDirector.update(rawDt, now * 0.001);

@@ -11,6 +11,7 @@ export class SoundEngine {
   private rainGain: GainNode | null = null;
   private jetGain: GainNode | null = null;
   private jetOsc: OscillatorNode | null = null;
+  private mediaDest: MediaStreamAudioDestinationNode | null = null;
   public enabled = false;
 
   public toggle(): boolean {
@@ -37,6 +38,8 @@ export class SoundEngine {
     this.masterGain = this.ctx.createGain();
     this.masterGain.gain.value = 0.0;
     this.masterGain.connect(this.ctx.destination);
+    this.mediaDest = this.ctx.createMediaStreamDestination();
+    this.masterGain.connect(this.mediaDest);
 
     // Continuous white-noise buffer for rain & jet rumble
     const bufSize = this.ctx.sampleRate * 2;
@@ -68,6 +71,22 @@ export class SoundEngine {
     this.jetGain.gain.value = 0.0;
     this.jetOsc.connect(jetFilter).connect(this.jetGain).connect(this.masterGain);
     this.jetOsc.start();
+  }
+
+  public getRecordingAudioStream(): MediaStream | null {
+    try {
+      this.ensureContext();
+      if (this.ctx?.state === 'suspended') {
+        this.ctx.resume();
+      }
+      if (!this.enabled && this.masterGain && this.ctx) {
+        this.enabled = true;
+        this.masterGain.gain.setTargetAtTime(0.45, this.ctx.currentTime, 0.05);
+      }
+      return this.mediaDest?.stream ?? null;
+    } catch {
+      return null;
+    }
   }
 
   public updateJetLevel(speedRatio: number, isPlaying: boolean): void {
