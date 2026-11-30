@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { IPhysicsEngine } from '../physics/PhysicsEngine';
+import { AircraftCollisionRig } from '../physics/StructuralCollisionSystem';
 import { AircraftBuildResult, buildAircraft } from '../scene/AircraftBuilder';
 import { buildHangarComplex, HangarBuildResult } from '../scene/HangarBuilder';
 import { buildWetTarmac } from '../scene/TarmacBuilder';
@@ -18,9 +19,10 @@ interface TrackedDebris {
   id: string;
   mesh: THREE.Mesh;
   bayKey?: string;
-  kind: 'glass' | 'steel' | 'nose';
+  kind: 'glass' | 'steel' | 'wall' | 'nose' | 'column_fly';
   released: boolean;
   distFromImpact: number;
+  halfExtents: THREE.Vector3;
   radialDir?: THREE.Vector3;
   localOffset?: THREE.Vector3;
   initialPosition?: THREE.Vector3;
@@ -36,6 +38,7 @@ export class HangarCrashScene {
 
   private aircraft: AircraftBuildResult;
   private hangar: HangarBuildResult;
+  private collisionRig: AircraftCollisionRig;
   private debris: TrackedDebris[] = [];
   private shatteredBays = new Set<string>();
   private engine: IPhysicsEngine;
@@ -55,6 +58,8 @@ export class HangarCrashScene {
   public currentFrame = 0;
   private glassTriggered = false;
   private noseTriggered = false;
+  private impactStartTime = -1;
+  private fireStartTime = -1;
   public oilSpread = 0;
   public oilBurn = 0;
   public lastFireLightLevel = 0;
@@ -92,6 +97,8 @@ export class HangarCrashScene {
 
     this.aircraft = buildAircraft();
     this.scene.add(this.aircraft.root);
+
+    this.collisionRig = new AircraftCollisionRig(this.aircraftScale);
 
     // Add all fracturable hangar shards & nose chunks to scene
     for (const s of this.hangar.shards) {
@@ -186,6 +193,8 @@ export class HangarCrashScene {
     this.currentFrame = 0;
     this.glassTriggered = false;
     this.noseTriggered = false;
+    this.impactStartTime = -1;
+    this.fireStartTime = -1;
     this.oilSpread = 0;
     this.oilBurn = 0;
     this.lastFireLightLevel = 0;
@@ -198,9 +207,9 @@ export class HangarCrashScene {
     this.oilSlick.reset();
     this.pyro.reset();
 
-    // Reset ductile plastic deformations to pristine rest shape!
+    // Reset ductile plastic deformations & all shearable steel columns!
     this.aircraft.applyPlasticDeformation(0, 0);
-    this.hangar.applySteelBending(0);
+    this.hangar.resetColumns();
 
     // Restore all seamless pristine intact glass panes (ZERO cracks before impact!)
     for (const bp of this.hangar.intactBayPanes) {
@@ -246,11 +255,11 @@ export class HangarCrashScene {
       category: 'aircraft',
     });
 
-    // 4. Register Hangar Glass Shards (hidden until bay shatters!) & Steel Mullions
+    // 4. Register Hangar Glass Shards, Horizontal Transoms, Wing-Slice Wall Panels & Snappable Steel Girders
     for (const s of this.hangar.shards) {
       s.mesh.position.copy(s.initialPosition);
       s.mesh.quaternion.copy(s.initialQuaternion);
-      s.mesh.visible = s.kind === 'steel';
+      s.mesh.visible = s.kind !== 'glass';
 
       this.engine.addBody({
         id: s.id,
@@ -259,12 +268,12 @@ export class HangarCrashScene {
         position: s.initialPosition.clone(),
         quaternion: s.initialQuaternion.clone(),
         mass: s.mass,
-        restitution: s.kind === 'glass' ? 0.28 : 0.22,
-        friction: s.kind === 'glass' ? 0.58 : 0.72,
+        restitution: s.kind === 'glass' ? 0.28 : 0.18,
+        friction: s.kind === 'glass' ? 0.58 : 0.78,
         linearDamping: 0.08,
         angularDamping: 0.14,
         startFrozen: true,
-        category: s.kind,
+        category: s.kind === 'wall' ? 'steel' : s.kind,
       });
 
       this.debris.push({
@@ -274,8 +283,38 @@ export class HangarCrashScene {
         kind: s.kind,
         released: false,
         distFromImpact: s.distFromImpact,
+        halfExtents: new THREE.Vector3(...s.halfExtents),
         initialPosition: s.initialPosition.clone(),
         initialQuaternion: s.initialQuaternion.clone(),
+      });
+    }
+
+    // Register free-flying snapped steel I-beam girder sections (start frozen & hidden until column snaps!)
+    for (const col of this.hangar.steelColumns) {
+      this.engine.addBody({
+        id: col.flyingBeamId,
+        kind: 'dynamic',
+        shape: { type: 'box', halfExtents: col.flyingHalfExtents },
+        position: col.flyingInitialPos.clone(),
+        quaternion: new THREE.Quaternion(),
+        mass: 220,
+        restitution: 0.16,
+        friction: 0.82,
+        linearDamping: 0.08,
+        angularDamping: 0.16,
+        startFrozen: true,
+        category: 'steel',
+      });
+
+      this.debris.push({
+        id: col.flyingBeamId,
+        mesh: col.flyingBeamMesh,
+        kind: 'column_fly',
+        released: false,
+        distFromImpact: Math.abs(col.colX),
+        halfExtents: new THREE.Vector3(...col.flyingHalfExtents),
+        initialPosition: col.flyingInitialPos.clone(),
+        initialQuaternion: new THREE.Quaternion(),
       });
     }
 
@@ -312,6 +351,7 @@ export class HangarCrashScene {
         kind: 'nose',
         released: false,
         distFromImpact: 0,
+        halfExtents: new THREE.Vector3(...n.halfExtents),
         radialDir: n.radialDir.clone(),
         localOffset: n.localOffset.clone(),
         initialQuaternion: localQ.clone(),
@@ -384,76 +424,166 @@ export class HangarCrashScene {
       }
     }
 
-    // 3. Trigger Glass Curtain Wall Shatter Wave (starts at frame 115 -> t = 4.79s, right inside Cockpit POV!)
+    // =========================================================================
+    // 3. TRUE MULTI-PART 8-OBB STRUCTURAL COLLISION & FRACTURE ENGINE!
+    // =========================================================================
+    this.collisionRig.updateTransforms(pos, quat);
     const impactWorld = this.hangar.impactPoint;
-    if (this.currentFrame >= 115) {
-      if (!this.glassTriggered) {
-        this.glassTriggered = true;
-        if (!silent) {
-          this.cameraDirector.triggerShake(0.85);
-          this.sound.playGlassShatter();
+
+    // 3A. Test ALL 19 Vertical Steel I-Beams (11 Atrium + 8 Wing-Zone Pilasters) for REAL Contact -> Bend -> SNAP!
+    for (const col of this.hangar.steelColumns) {
+      if (col.snapped) continue;
+      const hit = this.collisionRig.testVerticalColumn(col.colX, col.colZ, col.height, 0.75);
+      if (hit) {
+        if (this.impactStartTime < 0) this.impactStartTime = this.simTime;
+        col.contactY = hit.contactPoint.y;
+
+        // Accumulate plastic shear stress rapidly under 400-ton 747 kinetic impact
+        col.stress += hit.impactPower * Math.max(4.5, speed) * dt * 0.62;
+        this.hangar.bendColumn(col, Math.min(1, col.stress), col.contactY);
+
+        // Blazing metal-on-steel friction sparks at the EXACT 3D contact point!
+        if (Math.random() < 0.75) {
+          this.vfx.emitSparkBurst(hit.contactPoint, 18, this.forwardDir.clone().multiplyScalar(speed * 0.6));
         }
-        this.vfx.emitSparkBurst(impactWorld, 200, this.forwardDir.clone().multiplyScalar(14));
-        this.vfx.emitSplinterBurst(impactWorld, 750, this.forwardDir.clone().multiplyScalar(14));
-        this.vfx.emitSmokeBurst(impactWorld, 18, 1.3);
-      }
 
-      const waveAge = this.simTime - 115 / FPS;
-      const waveRadius = 4.5 + waveAge * 44.0;
+        // ULTIMATE SHEAR FAILURE: Steel column physically SNAPS IN TWO!
+        if (col.stress >= 1.0) {
+          col.snapped = true;
+          col.intactMesh.visible = false;
+          col.lowerStubMesh.visible = true;
+          col.upperStubMesh.visible = true;
+          col.flyingBeamMesh.visible = true;
 
-      for (const bp of this.hangar.intactBayPanes) {
-        if (!this.shatteredBays.has(bp.bayKey) && bp.distFromImpact <= waveRadius) {
-          this.shatteredBays.add(bp.bayKey);
-          bp.mesh.visible = false;
-          this.vfx.emitSplinterBurst(bp.mesh.position, 90, this.forwardDir.clone().multiplyScalar(12));
-        }
-      }
-
-      for (const d of this.debris) {
-        if ((d.kind === 'glass' || d.kind === 'steel') && !d.released) {
-          const bayShattered = d.kind === 'glass' && d.bayKey && this.shatteredBays.has(d.bayKey);
-          if (bayShattered || d.distFromImpact <= waveRadius) {
-            d.released = true;
-            d.mesh.visible = true;
-            const outDir = d.mesh.position.clone().sub(impactWorld);
-            if (outDir.lengthSq() < 0.01) outDir.set(0, 0.2, -1);
-            outDir.normalize();
-
-            const seed = d.id.charCodeAt(d.id.length - 1) * 13.7 + d.distFromImpact * 7.3;
-            const rand1 = Math.sin(seed) * 0.5 + 0.5;
-            const rand2 = Math.cos(seed * 1.7) * 0.5 + 0.5;
-
-            const isGlass = d.kind === 'glass';
-            const blastSpeed = isGlass ? 9.5 + rand1 * 14.5 : 4.5 + rand1 * 6.0;
-            const forwardBias = rand2 > 0.22 ? 1.2 : -0.28;
-            const linVel = new THREE.Vector3()
-              .addScaledVector(this.forwardDir, blastSpeed * forwardBias)
-              .addScaledVector(outDir, blastSpeed * 0.42);
-            linVel.y += 0.6 + rand1 * 2.8;
-
+          // Launch heavy 220kg snapped steel girder into the rigid-body physics solver!
+          const flyEntry = this.debris.find((d) => d.id === col.flyingBeamId);
+          if (flyEntry && !flyEntry.released) {
+            flyEntry.released = true;
+            const linVel = this.forwardDir
+              .clone()
+              .multiplyScalar(Math.max(8, speed) * 0.92)
+              .add(new THREE.Vector3(col.bendDirX * (3.5 + Math.random() * 4.0), 1.8 + Math.random() * 2.5, 0));
             const angVel = new THREE.Vector3(
-              (rand1 - 0.5) * (isGlass ? 16 : 6),
-              (rand2 - 0.5) * (isGlass ? 16 : 6),
-              Math.sin(seed * 2.3) * (isGlass ? 14 : 5)
+              -4.5 - Math.random() * 4.0,
+              (Math.random() - 0.5) * 5.0,
+              col.bendDirX * (2.5 + Math.random() * 3.0)
             );
-            this.engine.releaseBody(d.id, linVel, angVel);
+            this.engine.releaseBody(col.flyingBeamId, linVel, angVel);
+          }
+
+          this.vfx.emitSparkBurst(hit.contactPoint, 65, this.forwardDir.clone().multiplyScalar(speed * 0.7));
+          if (!silent) {
+            this.cameraDirector.triggerShake(0.42);
           }
         }
       }
     }
 
-    // 4. Ductile Metal Crumpling & Bending 20m Steel I-Beams (f115..f195) + Towering Fireball Ignition (f126 -> t=5.25s!)
-    if (this.currentFrame >= 115) {
-      const crushT = Math.min(1, (this.simTime - 115 / FPS) / 2.2);
-      const noseCrush = 1 - Math.pow(1 - crushT, 2.2);
-      const wingBend = Math.min(1, Math.max(0, (this.simTime - 122 / FPS) / 2.4));
-      const steelBend = Math.min(1, (this.simTime - 115 / FPS) / 1.9);
+    // 3B. Test ALL 40 Glass Curtain-Wall Bays against all 8 Aircraft OBBs (nose, fuselage, engines & 66m wings!)
+    for (const bp of this.hangar.intactBayPanes) {
+      if (this.shatteredBays.has(bp.bayKey)) continue;
+      const hit = this.collisionRig.testBox(bp.center, bp.halfExtents);
+      if (hit) {
+        if (this.impactStartTime < 0) this.impactStartTime = this.simTime;
+        this.shatteredBays.add(bp.bayKey);
+        bp.mesh.visible = false;
 
-      this.aircraft.applyPlasticDeformation(noseCrush, wingBend);
-      this.hangar.applySteelBending(steelBend);
+        if (!this.glassTriggered) {
+          this.glassTriggered = true;
+          if (!silent) {
+            this.cameraDirector.triggerShake(0.85);
+            this.sound.playGlassShatter();
+          }
+          this.vfx.emitSparkBurst(hit.contactPoint, 200, this.forwardDir.clone().multiplyScalar(14));
+          this.vfx.emitSmokeBurst(hit.contactPoint, 18, 1.3);
+        }
+
+        // Burst diamond-like tempered-glass micro-splinters right at the shattered bay!
+        this.vfx.emitSplinterBurst(bp.center, 85, this.forwardDir.clone().multiplyScalar(Math.max(8, speed)));
+
+        // Stress-propagate to immediately adjacent glass bay above/beside for natural structural shatter!
+        for (const neighbor of this.hangar.intactBayPanes) {
+          if (!this.shatteredBays.has(neighbor.bayKey) && neighbor.center.distanceTo(bp.center) < 4.8) {
+            this.shatteredBays.add(neighbor.bayKey);
+            neighbor.mesh.visible = false;
+            this.vfx.emitSplinterBurst(neighbor.center, 55, this.forwardDir.clone().multiplyScalar(Math.max(6, speed * 0.8)));
+          }
+        }
+      }
     }
 
-    if (this.currentFrame >= 126 && !this.noseTriggered) {
+    // 3C. Release Shattered Glass Shards, Horizontal Transoms & WING-SLICED Corrugated Side-Hangar Wall Panels!
+    for (const d of this.debris) {
+      if (d.released || d.kind === 'nose' || d.kind === 'column_fly') continue;
+
+      let shouldRelease = false;
+      let hitPt = d.initialPosition ?? impactWorld;
+
+      if (d.kind === 'glass' && d.bayKey && this.shatteredBays.has(d.bayKey)) {
+        shouldRelease = true;
+      } else if (d.kind === 'steel' && d.bayKey && this.shatteredBays.has(d.bayKey)) {
+        shouldRelease = true;
+      } else if ((d.kind === 'wall' || d.kind === 'steel') && d.initialPosition) {
+        // Real OBB collision test: 66m swept wings & outboard engines SLICE straight through side-hangar walls!
+        const hit = this.collisionRig.testBox(d.initialPosition, d.halfExtents);
+        if (hit) {
+          shouldRelease = true;
+          hitPt = hit.contactPoint;
+          // Wing slicing steel corrugated wall triggers blazing sparks & wing-tank fire ignition!
+          this.vfx.emitSparkBurst(hitPt, 45, this.forwardDir.clone().multiplyScalar(Math.max(8, speed)));
+          if (this.fireStartTime < 0 && (hit.partName === 'port_wing' || hit.partName === 'engine_port_in')) {
+            this.fireStartTime = this.simTime;
+          }
+        }
+      }
+
+      if (shouldRelease) {
+        d.released = true;
+        d.mesh.visible = true;
+
+        const outDir = d.mesh.position.clone().sub(impactWorld);
+        if (outDir.lengthSq() < 0.01) outDir.set(0, 0.2, -1);
+        outDir.normalize();
+
+        const seed = d.id.charCodeAt(d.id.length - 1) * 13.7 + d.distFromImpact * 7.3;
+        const rand1 = Math.sin(seed) * 0.5 + 0.5;
+        const rand2 = Math.cos(seed * 1.7) * 0.5 + 0.5;
+
+        const isGlass = d.kind === 'glass';
+        const isWall = d.kind === 'wall';
+        const blastSpeed = isGlass ? 9.0 + rand1 * 14.0 : isWall ? 7.5 + rand1 * 8.5 : 5.0 + rand1 * 6.0;
+        const forwardBias = isWall ? 1.35 : rand2 > 0.22 ? 1.2 : -0.25;
+
+        const linVel = new THREE.Vector3()
+          .addScaledVector(this.forwardDir, blastSpeed * forwardBias)
+          .addScaledVector(outDir, blastSpeed * 0.35);
+        linVel.y += isWall ? 1.5 + rand1 * 3.0 : 0.6 + rand1 * 2.5;
+
+        const angVel = new THREE.Vector3(
+          (rand1 - 0.5) * (isGlass ? 16 : 5),
+          (rand2 - 0.5) * (isGlass ? 16 : 5),
+          Math.sin(seed * 2.3) * (isGlass ? 14 : 5)
+        );
+        this.engine.releaseBody(d.id, linVel, angVel);
+      }
+    }
+
+    // 4. Ductile Plastic Crumpling of 747 Nose & Swept Wing (driven by real impactStartTime!)
+    if (this.impactStartTime >= 0) {
+      const impactAge = this.simTime - this.impactStartTime;
+      const crushT = Math.min(1, impactAge / 2.2);
+      const noseCrush = 1 - Math.pow(1 - crushT, 2.2);
+      const wingBend = Math.min(1, Math.max(0, (impactAge - 0.25) / 2.4));
+      this.aircraft.applyPlasticDeformation(noseCrush, wingBend);
+
+      // Ensure explosion fire ignites ~0.45s after initial nose breach if wing hasn't already ignited it
+      if (this.fireStartTime < 0 && impactAge >= 0.45) {
+        this.fireStartTime = this.simTime;
+      }
+    }
+
+    // Tear loose 6 large bent metal cowling/skin flaps when heavy explosion erupts
+    if (this.fireStartTime >= 0 && !this.noseTriggered) {
       this.noseTriggered = true;
       if (!silent) {
         this.cameraDirector.triggerShake(1.25);
@@ -490,28 +620,26 @@ export class HangarCrashScene {
       }
     }
 
-    // 5. Towering 3D Volumetric Pyro Fireball + Oil Slick + Interior Sprinkler Mist (f126..f288)
+    // 5. Towering 3D Volumetric Pyro Fireball + Oil Slick + Interior Sprinkler Mist
     let dynamicFireLightLevel = 0;
-    if (this.currentFrame >= 126) {
-      this.pyroAge = Math.max(0.02, this.simTime - 126 / FPS);
+    if (this.fireStartTime >= 0) {
+      this.pyroAge = Math.max(0.02, this.simTime - this.fireStartTime);
       this.pyro.update(this.simTime, this.pyroAge, this.vfx.toggles.fire);
 
       const burstPeak = Math.sin(Math.min(1, this.pyroAge / 0.45) * (Math.PI * 0.5));
       const sustain = 0.65 + 0.72 * Math.exp(-Math.max(0, this.pyroAge - 0.7) * 0.34);
       dynamicFireLightLevel = this.vfx.toggles.fire ? burstPeak * sustain : 0;
 
-      const oilT = Math.max(0, Math.min(1, (this.simTime - 128 / FPS) / 4.2));
+      const oilT = Math.max(0, Math.min(1, this.pyroAge / 4.2));
       this.oilSpread = 1 - Math.pow(1 - oilT, 1.8);
-      const burnT = Math.max(0, Math.min(1, (this.simTime - 134 / FPS) / 2.8));
+      const burnT = Math.max(0, Math.min(1, (this.pyroAge - 0.25) / 2.8));
       this.oilBurn = this.vfx.toggles.fire ? burnT : 0;
 
-      // Heavy metal-on-steel friction sparks as 60m fuselage & wing crush through the hangar
-      if (this.currentFrame <= 220 && Math.random() < 0.72) {
+      if (this.currentFrame <= 220 && Math.random() < 0.65) {
         const scrapePt = new THREE.Vector3(8.0, 4.2, -9.5).applyQuaternion(quat).add(pos);
-        this.vfx.emitSparkBurst(scrapePt, 14);
+        this.vfx.emitSparkBurst(scrapePt, 12);
       }
 
-      // Interior fire-suppression sprinkler water mist spraying from overhead bay lights (Tenet_clip 00:17–00:21!)
       if (this.currentFrame >= 210 && Math.random() < 0.55) {
         const mistPt = new THREE.Vector3(
           (Math.random() - 0.5) * 18.0,

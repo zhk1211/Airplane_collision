@@ -9,40 +9,69 @@ export interface FractureShardSpec {
   initialQuaternion: THREE.Quaternion;
   halfExtents: [number, number, number];
   mass: number;
-  kind: 'glass' | 'steel';
+  kind: 'glass' | 'steel' | 'wall';
   distFromImpact: number;
 }
 
 export interface IntactBayPane {
   bayKey: string;
   mesh: THREE.Mesh;
+  center: THREE.Vector3;
+  halfExtents: THREE.Vector3;
   distFromImpact: number;
+}
+
+/**
+ * Physically interactive 3-stage ductile-to-snap steel I-beam column:
+ * - Intact -> plastic bend under OBB contact -> snaps into bent lower stub,
+ *   dangling upper stub, and a heavy free-flying rigid-body steel girder!
+ */
+export interface ShearableSteelColumn {
+  id: string;
+  colX: number;
+  colZ: number;
+  height: number;
+  intactMesh: THREE.Mesh;
+  restPos: Float32Array;
+  lowerStubMesh: THREE.Mesh;
+  upperStubMesh: THREE.Mesh;
+  flyingBeamId: string;
+  flyingBeamMesh: THREE.Mesh;
+  flyingInitialPos: THREE.Vector3;
+  flyingHalfExtents: [number, number, number];
+  stress: number;
+  snapped: boolean;
+  contactY: number;
+  bendDirX: number;
 }
 
 export interface HangarBuildResult {
   root: THREE.Group;
   shards: FractureShardSpec[];
   intactBayPanes: IntactBayPane[];
+  steelColumns: ShearableSteelColumn[];
   staticColliders: Array<{
     id: string;
     position: THREE.Vector3;
     halfExtents: [number, number, number];
   }>;
   impactPoint: THREE.Vector3;
-  applySteelBending: (bendProgress: number) => void;
+  bendColumn: (col: ShearableSteelColumn, bendAmount: number, contactY: number) => void;
+  resetColumns: () => void;
 }
 
 /**
- * True Real-World Aviation Scale Oslo Freeport Hangar Complex:
- * - Central Illuminated Glass Atrium: 40m wide x 20.5m tall x 46m deep (x: -20..+20, z: -20..-66)
- *   with 10x5 steel curtain wall, seamless intact glass before impact, ductile bending 20m I-beams,
- *   overhead roof trusses, glowing high-bay pendant lamps, and human-scale ULD freight containers!
- * - Flanking Left & Right Corrugated Aviation Hangars: 56m wide x 23m tall with roofline floodlight banks
- * - True human-scale apron props (2m tow tugs, bollards, taxiway lights) for colossal 747 scale!
+ * True Real-World Aviation Scale Oslo Freeport Hangar Complex with Real Structural Failure:
+ * - Central Illuminated Glass Atrium: 40m wide x 20.5m tall x 46m deep
+ *   * ALL 11 vertical 20.5m steel I-beams are physically shearable (bend -> snap into 3 pieces!)
+ *   * ALL 10x5 glass bays are seamless before impact and shatter on real OBB contact!
+ * - Flanking Left & Right Aviation Hangars (56m x 22.5m):
+ *   * Inner 16m x 14m wing-impact zones are built from shearable corrugated steel wall panels
+ *     + shearable steel pilasters so the 66m 747 wings ACTUALLY SLICE & CARVE into both side hangars!
  */
 export function buildHangarComplex(): HangarBuildResult {
   const root = new THREE.Group();
-  root.name = 'OsloFreeportHangar_RealScale';
+  root.name = 'OsloFreeportHangar_Structural';
 
   const metalTex = createCorrugatedMetalTextures();
   metalTex.map.repeat.set(8, 3);
@@ -59,6 +88,13 @@ export function buildHangarComplex(): HangarBuildResult {
     metalness: 0.55,
   });
 
+  const panelCorrugatedMat = new THREE.MeshStandardMaterial({
+    color: '#4a5566',
+    roughness: 0.52,
+    metalness: 0.65,
+    side: THREE.DoubleSide,
+  });
+
   const darkSteelMat = new THREE.MeshStandardMaterial({
     color: '#18202a',
     roughness: 0.42,
@@ -69,12 +105,6 @@ export function buildHangarComplex(): HangarBuildResult {
     color: '#2a313c',
     roughness: 0.85,
     metalness: 0.08,
-  });
-
-  const warmPanelMat = new THREE.MeshStandardMaterial({
-    color: '#7c6246',
-    roughness: 0.52,
-    metalness: 0.25,
   });
 
   const intactGlassMat = new THREE.MeshPhysicalMaterial({
@@ -120,10 +150,67 @@ export function buildHangarComplex(): HangarBuildResult {
   const staticColliders: HangarBuildResult['staticColliders'] = [];
   const shards: FractureShardSpec[] = [];
   const intactBayPanes: IntactBayPane[] = [];
+  const steelColumns: ShearableSteelColumn[] = [];
 
-  // Head-on 90-degree impact center at x = 0, y = 6.2m (747 nose height!), z = -20.0
   const facadeZ = -20.0;
   const impactPoint = new THREE.Vector3(0.0, 6.2, facadeZ);
+
+  // Helper to create a 3-stage shearable steel I-beam column (intact -> bend -> snap into 3 pieces!)
+  const addShearableColumn = (id: string, colX: number, colZ: number, height: number) => {
+    const beamGeo = new THREE.BoxGeometry(0.32, height, 0.44, 1, 20, 1);
+    const posAttr = beamGeo.attributes.position as THREE.BufferAttribute;
+    const restPos = new Float32Array(posAttr.array.length);
+    restPos.set(posAttr.array as Float32Array);
+
+    const intactMesh = new THREE.Mesh(beamGeo, darkSteelMat);
+    intactMesh.position.set(colX, height * 0.5, colZ);
+    intactMesh.castShadow = true;
+    root.add(intactMesh);
+
+    // Lower crushed/bent floor stub (hidden until snap!)
+    const lowerStubMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.3, 0.44), darkSteelMat);
+    lowerStubMesh.position.set(colX, 1.05, colZ - 0.35);
+    lowerStubMesh.rotation.x = -0.35;
+    lowerStubMesh.visible = false;
+    root.add(lowerStubMesh);
+
+    // Upper dangling/bent roof stub (hidden until snap!)
+    const upperLen = Math.max(3.5, height - 13.5);
+    const upperStubMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, upperLen, 0.44), darkSteelMat);
+    upperStubMesh.position.set(colX, height - upperLen * 0.5, colZ - 0.55);
+    upperStubMesh.rotation.x = 0.26;
+    upperStubMesh.visible = false;
+    root.add(upperStubMesh);
+
+    // Heavy free-flying middle girder section handed to rigid-body physics on snap!
+    const flyLen = Math.max(5.5, height - upperLen - 2.6);
+    const flyY = 2.4 + flyLen * 0.5;
+    const flyingBeamMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, flyLen, 0.44), darkSteelMat);
+    const flyingInitialPos = new THREE.Vector3(colX, flyY, colZ - 0.4);
+    flyingBeamMesh.position.copy(flyingInitialPos);
+    flyingBeamMesh.visible = false;
+    flyingBeamMesh.castShadow = true;
+    root.add(flyingBeamMesh);
+
+    steelColumns.push({
+      id,
+      colX,
+      colZ,
+      height,
+      intactMesh,
+      restPos,
+      lowerStubMesh,
+      upperStubMesh,
+      flyingBeamId: `${id}_fly`,
+      flyingBeamMesh,
+      flyingInitialPos,
+      flyingHalfExtents: [0.18, flyLen * 0.48, 0.24],
+      stress: 0,
+      snapped: false,
+      contactY: 6.2,
+      bendDirX: colX >= 0 ? 1.0 : -1.0,
+    });
+  };
 
   // =========================================================================
   // 1. CENTRAL GLASS ATRIUM MEGASTRUCTURE (40m wide x 20.5m tall x 46m deep)
@@ -133,13 +220,11 @@ export function buildHangarComplex(): HangarBuildResult {
   const atriumD = 46.0;
   const atriumBackZ = facadeZ - atriumD;
 
-  // Interior concrete floor
   const floor = new THREE.Mesh(new THREE.BoxGeometry(atriumW, 0.3, atriumD), concreteMat);
   floor.position.set(0, 0.15, facadeZ - atriumD * 0.5);
   floor.receiveShadow = true;
   root.add(floor);
 
-  // Back & side interior walls
   const backWall = new THREE.Mesh(new THREE.BoxGeometry(atriumW, atriumH, 0.8), corrugatedMat);
   backWall.position.set(0, atriumH * 0.5, atriumBackZ);
   backWall.receiveShadow = true;
@@ -150,25 +235,20 @@ export function buildHangarComplex(): HangarBuildResult {
     halfExtents: [atriumW * 0.5, atriumH * 0.5, 0.6],
   });
 
+  // Side interior partition walls ONLY start behind the wing-slice zone (z = -36..-66) so 66m wings slice cleanly!
   for (const sx of [-20.0, 20.0]) {
-    const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.8, atriumH, atriumD), corrugatedMat);
-    sideWall.position.set(sx, atriumH * 0.5, facadeZ - atriumD * 0.5);
-    sideWall.receiveShadow = true;
-    root.add(sideWall);
-    staticColliders.push({
-      id: `atrium_side_${sx}`,
-      position: new THREE.Vector3(sx, atriumH * 0.5, facadeZ - atriumD * 0.5),
-      halfExtents: [0.5, atriumH * 0.5, atriumD * 0.5],
-    });
+    const aftSideWall = new THREE.Mesh(new THREE.BoxGeometry(0.8, atriumH, 30.0), corrugatedMat);
+    aftSideWall.position.set(sx, atriumH * 0.5, facadeZ - 16.0 - 15.0);
+    aftSideWall.receiveShadow = true;
+    root.add(aftSideWall);
   }
 
-  // Heavy Cantilevered Roof Fascia & Steel Truss Overhang
+  // Heavy Cantilevered Roof Fascia & Signage
   const roof = new THREE.Mesh(new THREE.BoxGeometry(atriumW + 3.0, 1.5, atriumD + 3.5), darkSteelMat);
   roof.position.set(0, atriumH + 0.75, facadeZ - atriumD * 0.5 + 1.0);
   roof.castShadow = true;
   root.add(roof);
 
-  // Glowing "OSLO FREEPORT // HANGAR 04" Signage on front roof fascia
   const signMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(18.5, 2.4),
     new THREE.MeshBasicMaterial({ map: signTex })
@@ -176,10 +256,7 @@ export function buildHangarComplex(): HangarBuildResult {
   signMesh.position.set(0, atriumH + 0.75, facadeZ + 2.82);
   root.add(signMesh);
 
-  // =========================================================================
-  // 2. CAVERNOUS INTERIOR ATRIUM (20m Steel H-Columns, Trusses, Pendant Lamps, ULD Containers)
-  // =========================================================================
-  // Elevated back mezzanine catwalk
+  // Interior Mezzanine, Columns, Roof Trusses, Pendant Lamps & ULD Cargo Containers
   const mezz = new THREE.Mesh(new THREE.BoxGeometry(atriumW - 2.0, 0.45, 8.5), darkSteelMat);
   mezz.position.set(0, 9.2, atriumBackZ + 5.0);
   root.add(mezz);
@@ -187,9 +264,8 @@ export function buildHangarComplex(): HangarBuildResult {
   rail.position.set(0, 10.6, atriumBackZ + 9.2);
   root.add(rail);
 
-  // Tall interior structural H-columns
-  for (const cx of [-12.0, 12.0]) {
-    for (const cz of [-31.0, -45.0, -58.0]) {
+  for (const cx of [-14.0, 14.0]) {
+    for (const cz of [-44.0, -58.0]) {
       const col = new THREE.Mesh(new THREE.BoxGeometry(0.75, atriumH, 0.75), darkSteelMat);
       col.position.set(cx, atriumH * 0.5, cz);
       col.castShadow = true;
@@ -197,12 +273,10 @@ export function buildHangarComplex(): HangarBuildResult {
     }
   }
 
-  // Overhead open-web steel trusses & glowing warm pendant bay lamps (homage to Tenet_clip 00:17!)
   for (let bz = facadeZ - 5.5; bz > atriumBackZ + 3; bz -= 7.5) {
     const truss = new THREE.Mesh(new THREE.BoxGeometry(atriumW - 1.5, 0.75, 0.45), darkSteelMat);
     truss.position.set(0, atriumH - 1.1, bz);
     root.add(truss);
-
     for (const lx of [-12.0, -4.0, 4.0, 12.0]) {
       const dome = new THREE.Mesh(new THREE.ConeGeometry(0.65, 0.55, 12), darkSteelMat);
       dome.position.set(lx, atriumH - 2.0, bz);
@@ -213,224 +287,171 @@ export function buildHangarComplex(): HangarBuildResult {
     }
   }
 
-  // Human-scale ULD Aviation Freight Containers inside the hall (scale anchors!)
   const uldMat = new THREE.MeshStandardMaterial({ color: '#9ea8b4', roughness: 0.45, metalness: 0.55 });
-  const uldPositions: Array<[number, number, number]> = [
-    [-15.5, 1.35, -28.0],
-    [-15.5, 1.35, -33.0],
-    [15.2, 1.35, -27.5],
-    [15.2, 1.35, -32.5],
-    [15.0, 1.35, -39.0],
-    [-15.0, 1.35, -40.5],
-  ];
-  for (const [x, y, z] of uldPositions) {
+  for (const [x, y, z] of [
+    [-16.0, 1.35, -36.0],
+    [-16.0, 1.35, -42.0],
+    [16.0, 1.35, -36.0],
+    [16.0, 1.35, -42.0],
+  ] as Array<[number, number, number]>) {
     const uld = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.4, 2.6), uldMat);
     uld.position.set(x, y, z);
     uld.castShadow = true;
-    uld.receiveShadow = true;
     root.add(uld);
   }
 
   // =========================================================================
-  // 3. 10x5 CURTAIN WALL: SEAMLESS INTACT GLASS BEFORE IMPACT -> VORONOI SHATTER!
+  // 2. ALL 10x5 CURTAIN WALL BAYS ARE PHYSICALLY FRACTURABLE ON OBB CONTACT!
   // =========================================================================
   const cols = 10;
   const rows = 5;
   const bayW = atriumW / cols; // 4.0m
   const bayH = atriumH / rows; // 4.1m
   const startX = -atriumW * 0.5;
-
   let shardIdx = 0;
-
-  // Impact zone for head-on 747 (cols 2..7, rows 0..3 -> 24m wide x 16.4m tall breach!)
-  const isFractureBay = (c: number, r: number): boolean => {
-    return c >= 2 && c <= 7 && r <= 3;
-  };
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const bx = startX + (c + 0.5) * bayW;
       const by = (r + 0.5) * bayH;
 
-      const isAccentPanel = !isFractureBay(c, r) && (c === 0 || c === 9) && (r % 2 === 1);
-
-      if (!isFractureBay(c, r)) {
+      // Top row (r === 4, y = 16.4..20.5m) stays intact framing the breach; rows 0..3 shatter on contact!
+      if (r === 4) {
         const pane = new THREE.Mesh(
-          new THREE.BoxGeometry(bayW - 0.18, bayH - 0.18, 0.08),
-          isAccentPanel ? warmPanelMat : intactGlassMat
+          new THREE.BoxGeometry(bayW - 0.18, bayH - 0.18, 0.06),
+          intactGlassMat
         );
         pane.position.set(bx, by, facadeZ);
         root.add(pane);
-      } else {
-        // 1. SEAMLESS INTACT GLASS PANE (ZERO cracks before impact!)
-        const bayKey = `bay_${c}_${r}`;
-        const bayDist = Math.hypot(bx - impactPoint.x, (by - impactPoint.y) * 1.1);
-        const intactPane = new THREE.Mesh(
-          new THREE.BoxGeometry(bayW - 0.18, bayH - 0.18, 0.05),
-          intactGlassMat
-        );
-        intactPane.position.set(bx, by, facadeZ);
-        root.add(intactPane);
-        intactBayPanes.push({ bayKey, mesh: intactPane, distFromImpact: bayDist });
+        continue;
+      }
 
-        // 2. HIDDEN VORONOI SHARDS (10 crisp irregular shards per bay -> 240 glass shards!)
-        const innerW = bayW - 0.2;
-        const innerH = bayH - 0.2;
-        const hw = innerW * 0.5;
-        const hh = innerH * 0.5;
-        const numSites = 10;
-        const sites: Array<[number, number]> = [];
-        for (let i = 0; i < numSites; i++) {
-          const seed = c * 31 + r * 17 + i * 53 + 7;
-          const rx = Math.sin(seed * 12.9898) * 43758.5453;
-          const ry = Math.sin(seed * 78.233) * 43758.5453;
-          const ux = (rx - Math.floor(rx)) * 0.88 + 0.06;
-          const uy = (ry - Math.floor(ry)) * 0.88 + 0.06;
-          sites.push([(ux - 0.5) * innerW, (uy - 0.5) * innerH]);
-        }
+      const bayKey = `bay_${c}_${r}`;
+      const bayCenter = new THREE.Vector3(bx, by, facadeZ);
+      const bayDist = Math.hypot(bx - impactPoint.x, (by - impactPoint.y) * 1.1);
 
-        const clipPolygon = (
-          poly: Array<[number, number]>,
-          px: number,
-          py: number,
-          nx: number,
-          ny: number
-        ): Array<[number, number]> => {
-          const out: Array<[number, number]> = [];
-          const len = poly.length;
-          if (len === 0) return out;
-          for (let i = 0; i < len; i++) {
-            const a = poly[i];
-            const b = poly[(i + 1) % len];
-            const da = (a[0] - px) * nx + (a[1] - py) * ny;
-            const db = (b[0] - px) * nx + (b[1] - py) * ny;
-            if (da <= 0) {
-              out.push(a);
-              if (db > 0) {
-                const t = da / (da - db);
-                out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
-              }
-            } else if (db <= 0) {
+      const intactPane = new THREE.Mesh(
+        new THREE.BoxGeometry(bayW - 0.18, bayH - 0.18, 0.05),
+        intactGlassMat
+      );
+      intactPane.position.copy(bayCenter);
+      root.add(intactPane);
+      intactBayPanes.push({
+        bayKey,
+        mesh: intactPane,
+        center: bayCenter,
+        halfExtents: new THREE.Vector3(bayW * 0.5, bayH * 0.5, 0.45),
+        distFromImpact: bayDist,
+      });
+
+      // Pre-generate 7 crisp Voronoi shards per bay (7 x 40 = 280 glass shards!)
+      const innerW = bayW - 0.2;
+      const innerH = bayH - 0.2;
+      const hw = innerW * 0.5;
+      const hh = innerH * 0.5;
+      const numSites = 7;
+      const sites: Array<[number, number]> = [];
+      for (let i = 0; i < numSites; i++) {
+        const seed = c * 31 + r * 17 + i * 53 + 7;
+        const rx = Math.sin(seed * 12.9898) * 43758.5453;
+        const ry = Math.sin(seed * 78.233) * 43758.5453;
+        sites.push([((rx - Math.floor(rx)) * 0.88 + 0.06 - 0.5) * innerW, ((ry - Math.floor(ry)) * 0.88 + 0.06 - 0.5) * innerH]);
+      }
+
+      const clipPoly = (poly: Array<[number, number]>, px: number, py: number, nx: number, ny: number) => {
+        const out: Array<[number, number]> = [];
+        for (let i = 0; i < poly.length; i++) {
+          const a = poly[i];
+          const b = poly[(i + 1) % poly.length];
+          const da = (a[0] - px) * nx + (a[1] - py) * ny;
+          const db = (b[0] - px) * nx + (b[1] - py) * ny;
+          if (da <= 0) {
+            out.push(a);
+            if (db > 0) {
               const t = da / (da - db);
               out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
             }
+          } else if (db <= 0) {
+            const t = da / (da - db);
+            out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
           }
-          return out;
-        };
-
-        for (let i = 0; i < numSites; i++) {
-          let poly: Array<[number, number]> = [
-            [-hw, -hh],
-            [hw, -hh],
-            [hw, hh],
-            [-hw, hh],
-          ];
-          const [sx, sy] = sites[i];
-          for (let j = 0; j < numSites; j++) {
-            if (i === j) continue;
-            const [ox, oy] = sites[j];
-            poly = clipPolygon(poly, (sx + ox) * 0.5, (sy + oy) * 0.5, ox - sx, oy - sy);
-            if (poly.length < 3) break;
-          }
-          if (poly.length < 3) continue;
-
-          let cx = 0;
-          let cy = 0;
-          for (const pt of poly) {
-            cx += pt[0];
-            cy += pt[1];
-          }
-          cx /= poly.length;
-          cy /= poly.length;
-
-          let maxDx = 0.1;
-          let maxDy = 0.1;
-          const shape = new THREE.Shape();
-          poly.forEach((pt, idx) => {
-            const lx = (pt[0] - cx) * 0.94;
-            const ly = (pt[1] - cy) * 0.94;
-            maxDx = Math.max(maxDx, Math.abs(lx));
-            maxDy = Math.max(maxDy, Math.abs(ly));
-            if (idx === 0) shape.moveTo(lx, ly);
-            else shape.lineTo(lx, ly);
-          });
-          shape.closePath();
-
-          const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.022, bevelEnabled: false });
-          geo.translate(0, 0, -0.011);
-
-          const mesh = new THREE.Mesh(geo, shardGlassMat);
-          const px = bx + cx;
-          const py = by + cy;
-          mesh.position.set(px, py, facadeZ);
-          mesh.visible = false;
-
-          shards.push({
-            id: `glass_${shardIdx++}`,
-            mesh,
-            bayKey,
-            initialPosition: mesh.position.clone(),
-            initialQuaternion: new THREE.Quaternion(),
-            halfExtents: [maxDx * 0.6, maxDy * 0.6, 0.03],
-            mass: Math.max(1.8, maxDx * maxDy * 8.0),
-            kind: 'glass',
-            distFromImpact: Math.hypot(px - impactPoint.x, (py - impactPoint.y) * 1.1),
-          });
         }
+        return out;
+      };
+
+      for (let i = 0; i < numSites; i++) {
+        let poly: Array<[number, number]> = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]];
+        const [sx, sy] = sites[i];
+        for (let j = 0; j < numSites; j++) {
+          if (i === j) continue;
+          const [ox, oy] = sites[j];
+          poly = clipPoly(poly, (sx + ox) * 0.5, (sy + oy) * 0.5, ox - sx, oy - sy);
+          if (poly.length < 3) break;
+        }
+        if (poly.length < 3) continue;
+
+        let cx = 0;
+        let cy = 0;
+        for (const pt of poly) { cx += pt[0]; cy += pt[1]; }
+        cx /= poly.length;
+        cy /= poly.length;
+
+        let maxDx = 0.1;
+        let maxDy = 0.1;
+        const shape = new THREE.Shape();
+        poly.forEach((pt, idx) => {
+          const lx = (pt[0] - cx) * 0.94;
+          const ly = (pt[1] - cy) * 0.94;
+          maxDx = Math.max(maxDx, Math.abs(lx));
+          maxDy = Math.max(maxDy, Math.abs(ly));
+          if (idx === 0) shape.moveTo(lx, ly);
+          else shape.lineTo(lx, ly);
+        });
+        shape.closePath();
+
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.022, bevelEnabled: false });
+        geo.translate(0, 0, -0.011);
+        const mesh = new THREE.Mesh(geo, shardGlassMat);
+        const px = bx + cx;
+        const py = by + cy;
+        mesh.position.set(px, py, facadeZ);
+        mesh.visible = false;
+
+        shards.push({
+          id: `glass_${shardIdx++}`,
+          mesh,
+          bayKey,
+          initialPosition: mesh.position.clone(),
+          initialQuaternion: new THREE.Quaternion(),
+          halfExtents: [maxDx * 0.6, maxDy * 0.6, 0.03],
+          mass: Math.max(1.8, maxDx * maxDy * 8.0),
+          kind: 'glass',
+          distFromImpact: Math.hypot(px - impactPoint.x, (py - impactPoint.y) * 1.1),
+        });
       }
     }
   }
 
-  // Ductile Bending 20.5m Vertical Steel I-Beams in the Impact Zone (c = 3..7)
-  const bendingBeams: Array<{
-    mesh: THREE.Mesh;
-    restPos: Float32Array;
-    colX: number;
-    bendDirX: number;
-  }> = [];
-
+  // ALL 11 vertical curtain-wall steel I-beams (c = 0..10) are SHEARABLE (bend -> snap into 3 pieces!)
   for (let c = 0; c <= cols; c++) {
     const mx = startX + c * bayW;
-    const inZone = c >= 3 && c <= 7;
-    if (!inZone) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, atriumH, 0.42), darkSteelMat);
-      post.position.set(mx, atriumH * 0.5, facadeZ);
-      post.castShadow = true;
-      root.add(post);
-    } else {
-      const beamGeo = new THREE.BoxGeometry(0.3, atriumH, 0.42, 1, 20, 1);
-      const posAttr = beamGeo.attributes.position as THREE.BufferAttribute;
-      const restPos = new Float32Array(posAttr.array.length);
-      restPos.set(posAttr.array as Float32Array);
-
-      const beam = new THREE.Mesh(beamGeo, darkSteelMat);
-      beam.position.set(mx, atriumH * 0.5, facadeZ);
-      beam.castShadow = true;
-      root.add(beam);
-
-      bendingBeams.push({
-        mesh: beam,
-        restPos,
-        colX: mx,
-        bendDirX: mx >= impactPoint.x ? 1.0 : -1.0,
-      });
-    }
+    addShearableColumn(`col_atrium_${c}`, mx, facadeZ, atriumH);
   }
 
-  // Horizontal Transoms
+  // Horizontal transoms (rows 1..3 detach on contact!)
   for (let r = 1; r <= rows; r++) {
     const my = r * bayH;
     for (let c = 0; c < cols; c++) {
       const mx = startX + (c + 0.5) * bayW;
-      const inZone = c >= 2 && c <= 7 && r <= 3;
       const transom = new THREE.Mesh(new THREE.BoxGeometry(bayW - 0.1, 0.24, 0.34), darkSteelMat);
       transom.position.set(mx, my, facadeZ);
-      if (!inZone) {
+      if (r >= 4) {
         root.add(transom);
       } else {
         shards.push({
           id: `steel_h_${c}_${r}`,
           mesh: transom,
+          bayKey: `bay_${c}_${r - 1}`,
           initialPosition: transom.position.clone(),
           initialQuaternion: new THREE.Quaternion(),
           halfExtents: [(bayW - 0.14) * 0.48, 0.12, 0.17],
@@ -443,60 +464,105 @@ export function buildHangarComplex(): HangarBuildResult {
   }
 
   // =========================================================================
-  // 4. COLOSSAL FLANKING LEFT & RIGHT AVIATION HANGARS (56m wide x 23m tall!)
+  // 3. FLANKING LEFT & RIGHT HANGARS WITH REAL WING-SLICE BREACHABLE WALLS!
   // =========================================================================
-  const buildSideHangar = (centerX: number, width: number, height: number, depth: number, frontZ: number) => {
+  const buildSideHangarWithWingZone = (side: -1 | 1) => {
     const g = new THREE.Group();
+    const frontZ = facadeZ + 1.5; // z = -18.5
+    const height = 22.5;
+    const depth = 48.0;
+    const wingZoneW = 16.0; // x = 20..36 (where the 66m 747 wing slices straight in!)
+    const outerW = 40.0;    // x = 36..76 (solid outer hangar structure)
 
-    const body = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), corrugatedMat);
-    body.position.set(centerX, height * 0.5, frontZ - depth * 0.5);
-    body.castShadow = true;
-    body.receiveShadow = true;
-    g.add(body);
+    // 1. Solid outer hangar section (outside wingspan)
+    const outerCenterX = side * (20.5 + wingZoneW + outerW * 0.5);
+    const outerBody = new THREE.Mesh(new THREE.BoxGeometry(outerW, height, depth), corrugatedMat);
+    outerBody.position.set(outerCenterX, height * 0.5, frontZ - depth * 0.5);
+    outerBody.castShadow = true;
+    outerBody.receiveShadow = true;
+    g.add(outerBody);
 
-    // Tall gabled industrial aviation roof (matching Tenet_clip 00:04!)
+    // 2. Dark interior cavity behind the wing-slice wall (so when wings carve open the wall, you see real dark interior!)
+    const innerCenterX = side * (20.5 + wingZoneW * 0.5);
+    const innerRoof = new THREE.Mesh(new THREE.BoxGeometry(wingZoneW, height - 13.5, depth), corrugatedMat);
+    innerRoof.position.set(innerCenterX, 13.5 + (height - 13.5) * 0.5, frontZ - depth * 0.5);
+    g.add(innerRoof);
+
+    const innerBack = new THREE.Mesh(new THREE.BoxGeometry(wingZoneW, 13.5, 1.0), corrugatedMat);
+    innerBack.position.set(innerCenterX, 6.75, frontZ - depth + 0.5);
+    g.add(innerBack);
+
+    const innerFloor = new THREE.Mesh(new THREE.BoxGeometry(wingZoneW, 0.3, depth), concreteMat);
+    innerFloor.position.set(innerCenterX, 0.15, frontZ - depth * 0.5);
+    g.add(innerFloor);
+
+    // 3. Tall gabled industrial roof spanning the full 56m side hangar + roofline floodlight bank
+    const totalW = wingZoneW + outerW;
+    const totalCenterX = side * (20.5 + totalW * 0.5);
     const gableShape = new THREE.Shape();
-    gableShape.moveTo(-width * 0.5, 0);
-    gableShape.lineTo(width * 0.5, 0);
+    gableShape.moveTo(-totalW * 0.5, 0);
+    gableShape.lineTo(totalW * 0.5, 0);
     gableShape.lineTo(0, 6.2);
     gableShape.closePath();
     const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth, bevelEnabled: false });
     gableGeo.translate(0, 0, -depth);
     const gable = new THREE.Mesh(gableGeo, darkSteelMat);
-    gable.position.set(centerX, height, frontZ);
+    gable.position.set(totalCenterX, height, frontZ);
     g.add(gable);
 
-    // Massive vertical structural pilasters
-    const numCols = 8;
-    for (let i = 0; i <= numCols; i++) {
-      const px = centerX - width * 0.5 + (i / numCols) * width;
-      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.42, height, 0.4), darkSteelMat);
-      pilaster.position.set(px, height * 0.5, frontZ + 0.12);
-      g.add(pilaster);
-    }
-
-    // Blazing high-mounted airport floodlight bank along the roofline (just like Tenet_clip 00:04!)
     for (let i = 1; i <= 4; i++) {
-      const lx = centerX - width * 0.42 + (i / 5) * (width * 0.84);
-      const ly = height + (1 - Math.abs(lx - centerX) / (width * 0.5)) * 5.2 + 0.3;
+      const lx = totalCenterX - totalW * 0.42 + (i / 5) * (totalW * 0.84);
+      const ly = height + (1 - Math.abs(lx - totalCenterX) / (totalW * 0.5)) * 5.2 + 0.3;
       const bulb = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45, 0.25), floodBulbMat);
       bulb.position.set(lx, ly, frontZ + 0.35);
       g.add(bulb);
     }
 
-    staticColliders.push({
-      id: `side_hangar_${centerX}`,
-      position: new THREE.Vector3(centerX, height * 0.5, frontZ - depth * 0.5),
-      halfExtents: [width * 0.5, height * 0.5, depth * 0.5],
-    });
+    // 4. WING-SLICEABLE FRONT CORRUGATED STEEL WALL PANELS (4 cols x 3 rows = 12 tearable panels per side!)
+    const pCols = 4;
+    const pRows = 3;
+    const pw = wingZoneW / pCols; // 4.0m
+    const ph = 13.5 / pRows;      // 4.5m
+    for (let pr = 0; pr < pRows; pr++) {
+      for (let pc = 0; pc < pCols; pc++) {
+        const px = side * (20.5 + (pc + 0.5) * pw);
+        const py = (pr + 0.5) * ph;
+        const panelMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(pw - 0.12, ph - 0.12, 0.24),
+          panelCorrugatedMat
+        );
+        panelMesh.position.set(px, py, frontZ);
+        panelMesh.castShadow = true;
+        panelMesh.receiveShadow = true;
+        root.add(panelMesh);
+
+        shards.push({
+          id: `wall_${side > 0 ? 'R' : 'L'}_${pc}_${pr}`,
+          mesh: panelMesh,
+          initialPosition: panelMesh.position.clone(),
+          initialQuaternion: new THREE.Quaternion(),
+          halfExtents: [pw * 0.46, ph * 0.46, 0.15],
+          mass: 95,
+          kind: 'wall',
+          distFromImpact: Math.hypot(px, py - 6.0),
+        });
+      }
+    }
+
+    // 5. Shearable steel pilasters inside the wing-slice zone (bend & snap when wings slice through!)
+    for (let pc = 1; pc <= pCols; pc++) {
+      const colX = side * (20.5 + pc * pw);
+      addShearableColumn(`col_wing_${side > 0 ? 'R' : 'L'}_${pc}`, colX, frontZ + 0.1, 13.5);
+    }
+
     root.add(g);
   };
 
-  buildSideHangar(-48.5, 56.0, 22.5, 48.0, facadeZ + 1.5);
-  buildSideHangar(48.5, 56.0, 22.5, 48.0, facadeZ + 1.5);
+  buildSideHangarWithWingZone(-1);
+  buildSideHangarWithWingZone(1);
 
   // =========================================================================
-  // 5. HUMAN-SCALE AIRPORT APRON PROPS (Scale Anchors!)
+  // 4. HUMAN-SCALE APRON PROPS
   // =========================================================================
   const buildTowTug = (x: number, z: number, rotY: number) => {
     const tug = new THREE.Group();
@@ -521,53 +587,54 @@ export function buildHangarComplex(): HangarBuildResult {
     }
     root.add(tug);
   };
-  buildTowTug(-24.5, -12.0, 0.35);
-  buildTowTug(26.5, -10.5, -0.45);
+  buildTowTug(-36.5, -10.0, 0.35);
+  buildTowTug(36.5, -10.0, -0.45);
 
-  // Taxiway edge lights lining the straight head-on approach apron
   const blueLampMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
   const amberLampMat = new THREE.MeshBasicMaterial({ color: '#f59e0b' });
-  for (let z = -10; z <= 85; z += 16) {
-    for (const side of [-22, 22]) {
+  for (let z = -8; z <= 85; z += 16) {
+    for (const side of [-24, 24]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.45, 8), darkSteelMat);
       post.position.set(side, 0.22, z);
       root.add(post);
-      const globe = new THREE.Mesh(
-        new THREE.SphereGeometry(0.14, 10, 10),
-        side < 0 ? blueLampMat : amberLampMat
-      );
+      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), side < 0 ? blueLampMat : amberLampMat);
       globe.position.set(side, 0.5, z);
       root.add(globe);
     }
   }
 
-  // Real-time plastic bending of the 20.5m steel I-beams around the 60m 747 fuselage!
-  const applySteelBending = (bendProgress: number) => {
-    const b = THREE.MathUtils.clamp(bendProgress, 0, 1);
-    for (const item of bendingBeams) {
-      const posAttr = item.mesh.geometry.attributes.position as THREE.BufferAttribute;
-      const distFactor = Math.max(0.25, 1.0 - Math.abs(item.colX - impactPoint.x) / 14.0);
-      const strength = b * distFactor;
+  // Real-time plastic bending before ultimate shear snap!
+  const bendColumn = (col: ShearableSteelColumn, bendAmount: number, contactY: number) => {
+    const b = THREE.MathUtils.clamp(bendAmount, 0, 1);
+    const posAttr = col.intactMesh.geometry.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < posAttr.count; i++) {
+      const rx = col.restPos[i * 3];
+      const ry = col.restPos[i * 3 + 1];
+      const rz = col.restPos[i * 3 + 2];
+      const worldY = ry + col.height * 0.5;
+      const profile = Math.exp(-Math.pow((worldY - contactY) / 4.2, 2));
+      const anchor = THREE.MathUtils.smoothstep(worldY, col.height - 0.5, col.height - 3.5);
+      const fold = profile * anchor;
+      posAttr.setXYZ(i, rx + col.bendDirX * b * fold * 1.4, ry, rz - b * fold * 3.6);
+    }
+    posAttr.needsUpdate = true;
+    col.intactMesh.geometry.computeVertexNormals();
+  };
 
-      for (let i = 0; i < posAttr.count; i++) {
-        const rx = item.restPos[i * 3];
-        const ry = item.restPos[i * 3 + 1];
-        const rz = item.restPos[i * 3 + 2];
-
-        const worldY = ry + atriumH * 0.5;
-        const impactProfile = Math.exp(-Math.pow((worldY - 6.2) / 5.4, 2));
-        const roofAnchor = THREE.MathUtils.smoothstep(worldY, atriumH - 0.6, atriumH - 5.0);
-        const floorTear = THREE.MathUtils.smoothstep(worldY, 0.0, 1.2);
-        const fold = impactProfile * roofAnchor * (0.45 + 0.55 * floorTear);
-
-        const dz = -strength * fold * 8.2;
-        const dx = item.bendDirX * strength * fold * 4.2;
-        const kink = Math.sin(worldY * 1.4) * strength * fold * 0.28;
-
-        posAttr.setXYZ(i, rx + dx + kink, ry, rz + dz);
-      }
+  const resetColumns = () => {
+    for (const col of steelColumns) {
+      col.stress = 0;
+      col.snapped = false;
+      col.intactMesh.visible = true;
+      col.lowerStubMesh.visible = false;
+      col.upperStubMesh.visible = false;
+      col.flyingBeamMesh.visible = false;
+      col.flyingBeamMesh.position.copy(col.flyingInitialPos);
+      col.flyingBeamMesh.quaternion.identity();
+      const posAttr = col.intactMesh.geometry.attributes.position as THREE.BufferAttribute;
+      (posAttr.array as Float32Array).set(col.restPos);
       posAttr.needsUpdate = true;
-      item.mesh.geometry.computeVertexNormals();
+      col.intactMesh.geometry.computeVertexNormals();
     }
   };
 
@@ -575,8 +642,10 @@ export function buildHangarComplex(): HangarBuildResult {
     root,
     shards,
     intactBayPanes,
+    steelColumns,
     staticColliders,
     impactPoint,
-    applySteelBending,
+    bendColumn,
+    resetColumns,
   };
 }
