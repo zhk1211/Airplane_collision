@@ -22,7 +22,7 @@ export class OilSlick {
       uBurn: { value: 0 },
     };
 
-    const geo = new THREE.PlaneGeometry(32, 22, 1, 1);
+    const geo = new THREE.PlaneGeometry(54, 38, 1, 1);
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -114,7 +114,7 @@ export class OilSlick {
 
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.rotation.x = -Math.PI / 2;
-    this.mesh.position.set(0.5, 0.032, -11.2);
+    this.mesh.position.set(-4.0, 0.036, -10.5);
     this.mesh.renderOrder = 2;
     scene.add(this.mesh);
   }

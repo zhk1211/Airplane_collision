@@ -10,16 +10,16 @@ interface PresetPose {
 }
 
 const PRESETS: Record<'tenet' | 'interior', PresetPose> = {
-  // Signature Tenet low-angle wet-tarmac hero shot
+  // Iconic Tenet Low-Angle Right-Rear Wet Tarmac Hero Shot (matches Tenet_clip 00:08!)
   tenet: {
-    pos: new THREE.Vector3(-4.5, 2.2, 26.0),
-    target: new THREE.Vector3(0.5, 5.2, -17.5),
-    fov: 45,
+    pos: new THREE.Vector3(26.5, 2.2, 34.0),
+    target: new THREE.Vector3(-4.5, 8.8, -16.5),
+    fov: 46,
   },
-  // Inside Oslo Freeport atrium watching the colossal 747 plow through the bent steel & glass!
+  // Inside Cavernous 40m x 20.5m Hangar Atrium (matches Tenet_clip 00:17–00:21!)
   interior: {
-    pos: new THREE.Vector3(7.6, 3.4, -27.8),
-    target: new THREE.Vector3(-1.8, 3.6, -13.5),
+    pos: new THREE.Vector3(16.8, 4.6, -34.0),
+    target: new THREE.Vector3(-2.0, 6.2, -16.0),
     fov: 50,
   },
 };
@@ -38,13 +38,13 @@ export class CameraDirector {
   private lastDirectorCut = -1;
 
   constructor(canvas: HTMLCanvasElement, aspect: number) {
-    this.camera = new THREE.PerspectiveCamera(45, aspect, 0.15, 450);
+    this.camera = new THREE.PerspectiveCamera(46, aspect, 0.25, 600);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
     this.controls.maxPolarAngle = Math.PI * 0.495;
-    this.controls.minDistance = 4;
-    this.controls.maxDistance = 120;
+    this.controls.minDistance = 6;
+    this.controls.maxDistance = 180;
     this.setPreset('director', true);
   }
 
@@ -88,7 +88,13 @@ export class CameraDirector {
   }
 
   /**
-   * Computes camera pose for any preset, including the 5-Shot Tenet Multi-Camera Director Cut!
+   * 12.0-Second 6-Shot Tenet Multi-Camera Director Edit for True-Scale 60m 747 Head-On Crash:
+   *  Cut 0 (0.0–2.2s): Low Aft-3/4 Wet Tarmac Tracking Shot (Tenet_clip 00:00)
+   *  Cut 1 (2.2–3.8s): Over-the-Wing Fuselage Shoulder Shot (Tenet_clip 00:04)
+   *  Cut 2 (3.8–5.2s): 747 Cockpit POV rushing perpendicular into glowing glass facade (Tenet_clip 00:06)
+   *  Cut 3 (5.2–8.2s): Iconic Tenet Hero Low-Angle Wide Explosion Shot (Tenet_clip 00:08–00:10)
+   *  Cut 4 (8.2–9.8s): Over-the-Wing Hangar Crush & Black Smoke Plume (Tenet_clip 00:11)
+   *  Cut 5 (9.8–12.0s): Cavernous Hangar Interior Plow with Sprinkler Mist (Tenet_clip 00:17–00:21)
    */
   public update(
     dt: number,
@@ -97,7 +103,7 @@ export class CameraDirector {
     aircraftQuat?: THREE.Quaternion
   ): void {
     this.shakeTime += dt;
-    this.shakeMagnitude = Math.max(0, this.shakeMagnitude * Math.exp(-3.4 * dt));
+    this.shakeMagnitude = Math.max(0, this.shakeMagnitude * Math.exp(-3.2 * dt));
 
     if (this.preset === 'orbit') {
       this.controls.update();
@@ -106,27 +112,24 @@ export class CameraDirector {
 
     const aPos = aircraftPos ?? new THREE.Vector3();
     const aQuat = aircraftQuat ?? new THREE.Quaternion();
+    const s = 1.85; // 747 true-scale multiplier
 
     let desiredPos = new THREE.Vector3();
     let desiredTarget = new THREE.Vector3();
-    let desiredFov = 45;
+    let desiredFov = 46;
     let instantCut = false;
 
-    const toWorld = (local: THREE.Vector3) => local.clone().applyQuaternion(aQuat).add(aPos);
+    const toWorld = (local: THREE.Vector3) =>
+      local.clone().multiplyScalar(s).applyQuaternion(aQuat).add(aPos);
 
     if (this.preset === 'director') {
-      // Authentic 5-Shot Tenet Multi-Camera Cinema Edit (7.5s total):
-      // Cut 0 (0.00–1.50s): Low aft-3/4 wet-tarmac tracking shot along the massive 747 fuselage & engines
-      // Cut 1 (1.50–2.65s): Inside 747 Cockpit POV rushing straight into the glowing yellow glass facade!
-      // Cut 2 (2.65–4.85s): Iconic Tenet low-angle wet tarmac hero shot — towering fireball & bending steel!
-      // Cut 3 (4.85–5.95s): Over-the-wing high fuselage shoulder shot watching the wing crush the hangar!
-      // Cut 4 (5.95–7.50s): Inside Hangar Atrium watching the intact crumpled 747 plow through bent steel!
       let cut = 0;
-      if (simTime < 1.50) cut = 0;
-      else if (simTime < 2.65) cut = 1;
-      else if (simTime < 4.85) cut = 2;
-      else if (simTime < 5.95) cut = 3;
-      else cut = 4;
+      if (simTime < 2.2) cut = 0;
+      else if (simTime < 3.8) cut = 1;
+      else if (simTime < 5.2) cut = 2;
+      else if (simTime < 8.2) cut = 3;
+      else if (simTime < 9.8) cut = 4;
+      else cut = 5;
 
       if (cut !== this.lastDirectorCut) {
         instantCut = true;
@@ -134,41 +137,47 @@ export class CameraDirector {
       }
 
       if (cut === 0) {
-        // Shot 1: Monumental low wet-tarmac aft-3/4 shot (Tenet_clip 00:00)
-        desiredPos = toWorld(new THREE.Vector3(-19.0, 1.55, 11.2));
-        desiredTarget = toWorld(new THREE.Vector3(10.5, 4.1, -1.5));
-        desiredFov = 42;
+        // Cut 0: Monumental Low Aft-3/4 Wet Tarmac Tracking Shot (Tenet_clip 00:00)
+        desiredPos.set(24.0, 2.0, aPos.z + 25.0);
+        desiredTarget.set(-5.0, 7.2, aPos.z - 28.0);
+        desiredFov = 44;
       } else if (cut === 1) {
-        // Shot 2: Cockpit POV looking over the glowing instrument panel straight into Hangar 04! (Tenet_clip 00:06)
-        desiredPos = toWorld(new THREE.Vector3(8.55, 4.78, 0.28));
-        desiredTarget = toWorld(new THREE.Vector3(24.0, 4.25, -0.1));
-        desiredFov = 54;
-      } else if (cut === 2) {
-        // Shot 3: Iconic Tenet Low-Angle Wet Tarmac Fireball Hero Shot (Tenet_clip 00:08–00:10)
-        desiredPos.set(-4.8, 2.05, 25.5);
-        desiredTarget.set(0.6, 5.4, -17.0);
+        // Cut 1: Over-the-Wing High Fuselage Shoulder Shot (Tenet_clip 00:04)
+        desiredPos = toWorld(new THREE.Vector3(-8.2, 7.4, -3.6));
+        desiredTarget = toWorld(new THREE.Vector3(18.0, 4.4, -2.5));
         desiredFov = 46;
+      } else if (cut === 2) {
+        // Cut 2: Inside 747 Cockpit POV — crystal-clear view over glareshield & center pillar straight into Hangar 04!
+        desiredPos = toWorld(new THREE.Vector3(10.05, 4.78, 0.28));
+        desiredTarget = toWorld(new THREE.Vector3(28.0, 4.35, 0.0));
+        desiredFov = 54;
       } else if (cut === 3) {
-        // Shot 4: Over-the-Wing Fuselage Shoulder Shot (Tenet_clip 00:04 & 00:11)
-        desiredPos = toWorld(new THREE.Vector3(-12.5, 7.6, -4.6));
-        desiredTarget = toWorld(new THREE.Vector3(11.0, 4.2, -3.5));
+        // Cut 3: Iconic Tenet Low-Angle Wet Tarmac Fireball Hero Shot (Tenet_clip 00:08–00:10)
+        const drift = (simTime - 5.2) * 0.65;
+        desiredPos.set(27.5 - drift * 0.4, 2.15, 34.5);
+        desiredTarget.set(-5.5, 9.2, -16.5);
+        desiredFov = 46;
+      } else if (cut === 4) {
+        // Cut 4: Over-the-Wing Hangar Crush & Billowing Black Smoke (Tenet_clip 00:11)
+        desiredPos = toWorld(new THREE.Vector3(-9.5, 7.8, -4.4));
+        desiredTarget = toWorld(new THREE.Vector3(14.0, 4.8, -4.0));
         desiredFov = 48;
       } else {
-        // Shot 5: Inside Hangar Atrium watching the massive 747 plow through bent steel (Tenet_clip 00:17–00:21)
-        const pan = (simTime - 5.95) * 0.65;
-        desiredPos.set(8.2 - pan * 0.4, 3.1, -27.5);
-        desiredTarget.set(-1.5, 3.8, -14.2);
+        // Cut 5: Inside Cavernous 40m Hangar Atrium watching 747 plow through (Tenet_clip 00:17–00:21)
+        const pan = (simTime - 9.8) * 0.7;
+        desiredPos.set(17.2 - pan * 0.35, 4.6, -34.5);
+        desiredTarget.set(-2.5, 6.2, -17.5);
         desiredFov = 50;
       }
     } else if (this.preset === 'cockpit') {
-      desiredPos = toWorld(new THREE.Vector3(8.55, 4.78, 0.28));
-      desiredTarget = toWorld(new THREE.Vector3(24.0, 4.25, -0.1));
+      desiredPos = toWorld(new THREE.Vector3(10.05, 4.78, 0.28));
+      desiredTarget = toWorld(new THREE.Vector3(28.0, 4.35, 0.0));
       desiredFov = 54;
       instantCut = true;
     } else if (this.preset === 'wing') {
-      desiredPos = toWorld(new THREE.Vector3(-12.5, 7.6, -4.6));
-      desiredTarget = toWorld(new THREE.Vector3(11.0, 4.2, -3.5));
-      desiredFov = 48;
+      desiredPos = toWorld(new THREE.Vector3(-9.0, 7.6, -4.0));
+      desiredTarget = toWorld(new THREE.Vector3(16.0, 4.6, -3.2));
+      desiredFov = 47;
       instantCut = true;
     } else {
       const p = PRESETS[this.preset];
@@ -189,12 +198,12 @@ export class CameraDirector {
       this.camera.fov += (desiredFov - this.camera.fov) * lerp;
     }
 
-    // Impact camera shake (scaled down slightly inside cockpit so framing stays legible)
+    // Impact camera shake
     let sx = 0;
     let sy = 0;
     let sz = 0;
     if (this.shakeEnabled && this.shakeMagnitude > 0.002) {
-      const scale = this.preset === 'cockpit' || this.lastDirectorCut === 1 ? 0.12 : 0.46;
+      const scale = this.preset === 'cockpit' || this.lastDirectorCut === 2 ? 0.14 : 0.65;
       const m = this.shakeMagnitude * scale;
       sx = (Math.sin(this.shakeTime * 54.0) + Math.cos(this.shakeTime * 89.0) * 0.5) * m;
       sy = (Math.cos(this.shakeTime * 67.0) + Math.sin(this.shakeTime * 103.0) * 0.5) * m;
@@ -203,7 +212,7 @@ export class CameraDirector {
 
     this.camera.position.set(
       this.currentPos.x + sx,
-      Math.max(0.45, this.currentPos.y + sy),
+      Math.max(0.65, this.currentPos.y + sy),
       this.currentPos.z + sz
     );
     this.camera.updateProjectionMatrix();

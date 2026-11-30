@@ -258,17 +258,17 @@ export class VolumetricPyro {
       return { mesh, uniforms };
     };
 
-    // Towering main explosion fireball erupting at hangar breach & ruptured nose
-    const mainVol = createPyroVolume([14.5, 19.0, 14.5], new THREE.Vector3(2.4, 9.2, -15.6), 1.7, 1.08);
-    this.mainBox = mainVol.mesh;
-    this.mainUniforms = mainVol.uniforms;
-    this.group.add(this.mainBox);
-
-    // Towering Tenet-style wing-root fuel tank fireball right above the inboard engine & wing!
-    const wingVol = createPyroVolume([12.5, 17.5, 12.5], new THREE.Vector3(-2.4, 8.4, -10.8), 7.3, 1.02);
+    // Towering Tenet-style left-wing fuel tank fireball (erupting 30m high above port wing & hangar!)
+    const wingVol = createPyroVolume([25.0, 34.0, 25.0], new THREE.Vector3(-12.5, 16.5, -15.5), 7.3, 1.08);
     this.wingBox = wingVol.mesh;
     this.wingUniforms = wingVol.uniforms;
     this.group.add(this.wingBox);
+
+    // Secondary central hangar breach & nose fireball erupting at the shattered glass atrium
+    const mainVol = createPyroVolume([22.0, 30.0, 22.0], new THREE.Vector3(0.0, 14.5, -19.5), 1.7, 1.04);
+    this.mainBox = mainVol.mesh;
+    this.mainUniforms = mainVol.uniforms;
+    this.group.add(this.mainBox);
 
     scene.add(this.group);
   }

@@ -85,12 +85,14 @@ export function buildAircraft(): AircraftBuildResult {
 
   const cockpitGlassMat = new THREE.MeshPhysicalMaterial({
     color: '#0c1824',
-    roughness: 0.08,
-    metalness: 0.2,
+    roughness: 0.06,
+    metalness: 0.1,
+    transparent: true,
+    opacity: 0.28,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.05,
+    clearcoatRoughness: 0.04,
     emissive: new THREE.Color('#ff9d3b'),
-    emissiveIntensity: 0.35,
+    emissiveIntensity: 0.2,
   });
 
   const fuselageY = 3.25;
@@ -275,41 +277,41 @@ export function buildAircraft(): AircraftBuildResult {
   windshield.position.set(9.55, fuselageY + 1.4, 0);
   intactNoseGroup.add(windshield);
 
-  // 3D Cockpit Interior (glareshield, backlit instrument console & windshield center pillar for Shot 3 Cockpit POV!)
+  // 3D Cockpit Interior (positioned right behind the clear windshield for unobstructed Tenet Cockpit POV!)
   const cockpitInterior = new THREE.Group();
-  cockpitInterior.position.set(9.1, fuselageY + 1.15, 0);
+  cockpitInterior.position.set(10.15, fuselageY + 1.25, 0);
   const dashMat = new THREE.MeshStandardMaterial({ color: '#141921', roughness: 0.75, metalness: 0.25 });
   const gaugeMat = new THREE.MeshBasicMaterial({ color: '#ff9b38' });
   const cyanGaugeMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
 
-  const glareshield = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.14, 1.95), dashMat);
-  glareshield.position.set(0.55, 0.08, 0);
+  const glareshield = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.1, 1.85), dashMat);
+  glareshield.position.set(0.55, -0.05, 0);
   cockpitInterior.add(glareshield);
 
-  const consolePanel = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.35, 1.85), dashMat);
-  consolePanel.position.set(0.45, -0.14, 0);
+  const consolePanel = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.28, 1.75), dashMat);
+  consolePanel.position.set(0.42, -0.22, 0);
   consolePanel.rotation.z = 0.28;
   cockpitInterior.add(consolePanel);
 
   // Glowing cockpit flight displays & warning annunciators
   for (let i = -3; i <= 3; i++) {
     const scr = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.16, 0.12),
+      new THREE.PlaneGeometry(0.14, 0.1),
       i === 0 ? gaugeMat : cyanGaugeMat
     );
     scr.rotation.y = -Math.PI / 2;
-    scr.position.set(0.14, -0.05, i * 0.24);
+    scr.position.set(0.18, -0.14, i * 0.22);
     cockpitInterior.add(scr);
   }
 
   // Windshield center mullion & overhead brow frame (classic Tenet cockpit POV framing!)
-  const centerPillar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.07), dashMat);
-  centerPillar.position.set(0.92, 0.42, 0);
-  centerPillar.rotation.z = 0.35;
+  const centerPillar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.78, 0.06), dashMat);
+  centerPillar.position.set(0.88, 0.34, 0);
+  centerPillar.rotation.z = 0.32;
   cockpitInterior.add(centerPillar);
 
-  const overheadPanel = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 1.85), dashMat);
-  overheadPanel.position.set(0.32, 0.78, 0);
+  const overheadPanel = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.1, 1.85), dashMat);
+  overheadPanel.position.set(0.32, 0.74, 0);
   cockpitInterior.add(overheadPanel);
 
   root.add(cockpitInterior);
@@ -774,6 +776,10 @@ export function buildAircraft(): AircraftBuildResult {
     portWing.rotation.y = wb * 0.095;
     portWing.rotation.z = -wb * 0.045;
   };
+
+  // Scale entire 747 to TRUE REAL-WORLD BOEING 747-400 DIMENSIONS (~60m long, ~62m wingspan, ~19m tail height!)
+  // Local geometry is built at 32m length; scaling by 1.85 gives exact authentic 747 jumbo jet proportions!
+  root.scale.setScalar(1.85);
 
   return {
     root,

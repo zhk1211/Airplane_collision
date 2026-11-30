@@ -241,15 +241,24 @@ async function bootstrap() {
     updatePlayButton();
 
     const exportFps = 30;
-    const exportTotalFrames = Math.round(TOTAL_DURATION * exportFps); // 225 exact frames = 7.50s @ 30fps!
+    const exportTotalFrames = Math.round(TOTAL_DURATION * exportFps); // 360 exact frames = 12.00s @ 30fps!
+
+    // LOCK renderer, composer, and camera to exact 16:9 (1280x720) during offline export
+    // so there is ZERO image stretching regardless of browser window aspect ratio!
+    const prevW = window.innerWidth;
+    const prevH = window.innerHeight;
+    const prevDpr = renderer.getPixelRatio();
+    renderer.setPixelRatio(1);
+    renderer.setSize(1280, 720, false);
+    cameraDirector.resize(1280 / 720);
+    postFX.resize(1280, 720);
 
     recIndicator.classList.remove('hidden');
-    recText.textContent = `RENDERING OFFLINE MP4 · 000 / ${exportTotalFrames}`;
+    recText.textContent = `RENDERING 12s 16:9 MP4 · 000 / ${exportTotalFrames}`;
     btnRecord.textContent = '⏳ Rendering...';
     btnRecord.classList.add('active');
 
     hangarScene.resetSimulation();
-    // Reset camera director cut state cleanly
     cameraDirector.setPreset(cameraDirector.preset, true);
 
     try {
@@ -277,13 +286,19 @@ async function bootstrap() {
         },
         onProgress: (done, total) => {
           const pct = Math.round((done / total) * 100);
-          recText.textContent = `RENDERING OFFLINE MP4 · ${String(done).padStart(3, '0')} / ${total} (${pct}%)`;
+          recText.textContent = `RENDERING 12s 16:9 MP4 · ${String(done).padStart(3, '0')} / ${total} (${pct}%)`;
         },
       });
     } catch (err) {
       console.error('Offline MP4 export failed:', err);
       alert('Offline MP4 export failed: ' + String(err));
     } finally {
+      // Restore live interactive viewport resolution & aspect ratio
+      renderer.setPixelRatio(prevDpr);
+      renderer.setSize(prevW, prevH, true);
+      cameraDirector.resize(prevW / prevH);
+      postFX.resize(prevW, prevH);
+
       isRecordingVideo = false;
       recIndicator.classList.add('hidden');
       btnRecord.textContent = '🎥 Export Video';

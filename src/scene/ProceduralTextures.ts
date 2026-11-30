@@ -22,108 +22,115 @@ export interface PBRTextureSet {
 }
 
 export function createAircraftTextures(): PBRTextureSet {
-  const W = 1024;
-  const H = 512;
+  // Note: Three.js CylinderGeometry maps U around circumference (0..1) and V along length (0..1).
+  // After rotateZ(-PI/2), V runs along fuselage length (+X), so we draw the livery rotated 90°
+  // by drawing on a standard (length=X, circ=Y) canvas and rotating it cleanly into (U=circ, V=length)!
+  const L = 1024; // length axis
+  const C = 1024; // circumference axis
 
-  const [cMap, ctxMap] = makeCanvas(W, H);
-  const [cBump, ctxBump] = makeCanvas(W, H);
-  const [cRough, ctxRough] = makeCanvas(W, H);
-  const [cEmis, ctxEmis] = makeCanvas(W, H);
+  const [cMap, ctxMap] = makeCanvas(C, L);
+  const [cBump, ctxBump] = makeCanvas(C, L);
+  const [cRough, ctxRough] = makeCanvas(C, L);
+  const [cEmis, ctxEmis] = makeCanvas(C, L);
 
-  // Base satin white upper fuselage + brushed metallic silver lower belly
-  const grad = ctxMap.createLinearGradient(0, 0, 0, H);
-  grad.addColorStop(0.0, '#d9e0e8');
-  grad.addColorStop(0.45, '#cfd8e3');
-  grad.addColorStop(0.58, '#8d99a8');
-  grad.addColorStop(0.75, '#687382');
-  grad.addColorStop(1.0, '#4f5866');
-  ctxMap.fillStyle = grad;
-  ctxMap.fillRect(0, 0, W, H);
+  // Helper: draw horizontal fuselage design (x = 0..L along length, y = 0..C around circumference)
+  // On a CylinderGeometry rotated -PI/2 around Z:
+  //   u = 0.25 -> top (+Y), u = 0.0 / 1.0 -> port (-Z), u = 0.5 -> starboard (+Z), u = 0.75 -> belly (-Y)
+  // Let's draw directly in (u = x in 0..C, v = y in 0..L) where y=0 is forward nose join, y=L is aft tail!
 
-  // Roughness: glossy painted upper, metallic brushed belly
-  ctxRough.fillStyle = '#5a5a5a';
-  ctxRough.fillRect(0, 0, W, H * 0.56);
-  ctxRough.fillStyle = '#383838';
-  ctxRough.fillRect(0, H * 0.56, W, H * 0.44);
+  // Base metallic aluminum-white fuselage with darker metallic belly around u = 0.75
+  for (let uPx = 0; uPx < C; uPx++) {
+    const u = uPx / C;
+    // Distance from belly center (u = 0.75)
+    const bellyDist = Math.abs(((u - 0.75 + 1.5) % 1.0) - 0.5);
+    const isBelly = bellyDist < 0.20;
+    const isCheatline = Math.abs(bellyDist - 0.205) < 0.016;
+    const isGoldStripe = Math.abs(bellyDist - 0.186) < 0.006;
 
-  // Neutral bump
+    if (isGoldStripe) {
+      ctxMap.fillStyle = '#c88b26';
+      ctxRough.fillStyle = '#484848';
+    } else if (isCheatline) {
+      ctxMap.fillStyle = '#182436';
+      ctxRough.fillStyle = '#404040';
+    } else if (isBelly) {
+      ctxMap.fillStyle = '#7b8796';
+      ctxRough.fillStyle = '#343434';
+    } else {
+      ctxMap.fillStyle = '#d4dce6';
+      ctxRough.fillStyle = '#525252';
+    }
+    ctxMap.fillRect(uPx, 0, 1, L);
+    ctxRough.fillRect(uPx, 0, 1, L);
+  }
+
   ctxBump.fillStyle = '#808080';
-  ctxBump.fillRect(0, 0, W, H);
-
-  // Black emissive base
+  ctxBump.fillRect(0, 0, C, L);
   ctxEmis.fillStyle = '#000000';
-  ctxEmis.fillRect(0, 0, W, H);
+  ctxEmis.fillRect(0, 0, C, L);
 
-  // Sleek Tenet-inspired Nordic Cargo / Freeport navy + gold cheatline
-  ctxMap.fillStyle = '#15253d';
-  ctxMap.fillRect(0, H * 0.49, W, H * 0.055);
-  ctxMap.fillStyle = '#c98a2c';
-  ctxMap.fillRect(0, H * 0.545, W, H * 0.018);
-
-  // Fuselage panel seams & subtle weathering
-  ctxMap.strokeStyle = 'rgba(30, 40, 55, 0.22)';
-  ctxMap.lineWidth = 1.2;
+  // Fuselage panel seams (circumferential rings along y, longitudinal stringers along x)
+  ctxMap.strokeStyle = 'rgba(25, 34, 48, 0.22)';
+  ctxMap.lineWidth = 1.5;
   ctxBump.strokeStyle = '#555555';
   ctxBump.lineWidth = 1.5;
 
-  for (let x = 0; x < W; x += 32) {
-    ctxMap.beginPath();
-    ctxMap.moveTo(x, 0);
-    ctxMap.lineTo(x, H);
-    ctxMap.stroke();
-
-    ctxBump.beginPath();
-    ctxBump.moveTo(x, 0);
-    ctxBump.lineTo(x, H);
-    ctxBump.stroke();
-  }
-  for (let y = 0; y < H; y += 48) {
+  for (let y = 0; y < L; y += 36) {
     ctxMap.beginPath();
     ctxMap.moveTo(0, y);
-    ctxMap.lineTo(W, y);
+    ctxMap.lineTo(C, y);
     ctxMap.stroke();
-
     ctxBump.beginPath();
     ctxBump.moveTo(0, y);
-    ctxBump.lineTo(W, y);
+    ctxBump.lineTo(C, y);
     ctxBump.stroke();
   }
-
-  // Passenger cabin windows (both sides mapped along cylinder UV)
-  const winY = H * 0.40;
-  for (let i = 0; i < 42; i++) {
-    const x = 110 + i * 19;
-    if (x > W - 110) break;
-    // Skip door gaps
-    if (i === 9 || i === 22 || i === 34) {
-      // Door outline
-      ctxMap.strokeStyle = 'rgba(20,25,35,0.55)';
-      ctxMap.lineWidth = 2;
-      ctxMap.strokeRect(x - 3, winY - 14, 15, 44);
-      continue;
-    }
-    ctxMap.fillStyle = '#0f1724';
+  for (let x = 0; x < C; x += 64) {
     ctxMap.beginPath();
-    ctxMap.roundRect(x, winY, 9, 14, 4);
-    ctxMap.fill();
-
-    // Warm dim cabin glow in ~65% of windows
-    if (hash2(i, 7) > 0.3) {
-      const bright = Math.floor(150 + hash2(i, 19) * 95);
-      ctxEmis.fillStyle = `rgb(${bright}, ${Math.floor(bright * 0.72)}, ${Math.floor(bright * 0.35)})`;
-      ctxEmis.beginPath();
-      ctxEmis.roundRect(x + 1, winY + 1, 7, 12, 3);
-      ctxEmis.fill();
-    }
+    ctxMap.moveTo(x, 0);
+    ctxMap.lineTo(x, L);
+    ctxMap.stroke();
   }
 
-  // Registration & airline lettering (authentic Tenet NORSKFREIGHT / LN-WTJK livery)
-  ctxMap.fillStyle = '#182230';
-  ctxMap.font = '900 34px -apple-system, BlinkMacSystemFont, sans-serif';
-  ctxMap.fillText('NORSKFREIGHT', 195, H * 0.34);
-  ctxMap.font = 'bold 22px monospace';
-  ctxMap.fillStyle = '#202c3d';
-  ctxMap.fillText('LN-WTJK', 745, H * 0.34);
+  // Draw HORIZONTAL passenger windows + NORSKFREIGHT + LN-WTJK along BOTH sides of the fuselage!
+  // Port side is centered near u = 0.02 / 0.98 (actually u = 0.0), Starboard near u = 0.50
+  const drawSideDetails = (sideCenterU: number, flipText: boolean) => {
+    const winU = Math.floor(((sideCenterU + (flipText ? -0.055 : 0.055) + 1) % 1) * C);
+    for (let i = 0; i < 40; i++) {
+      const y = 75 + i * 21;
+      if (y > L - 80) break;
+      if (i === 9 || i === 22 || i === 33) {
+        // Cabin door outline
+        ctxMap.strokeStyle = 'rgba(20, 28, 40, 0.6)';
+        ctxMap.lineWidth = 2;
+        ctxMap.strokeRect(winU - 14, y - 4, 34, 18);
+        continue;
+      }
+      ctxMap.fillStyle = '#0c131f';
+      ctxMap.fillRect(winU - 6, y, 12, 9);
+
+      if (hash2(i, 7) > 0.28) {
+        const b = Math.floor(155 + hash2(i, 19) * 90);
+        ctxEmis.fillStyle = `rgb(${b}, ${Math.floor(b * 0.72)}, ${Math.floor(b * 0.34)})`;
+        ctxEmis.fillRect(winU - 5, y + 1, 10, 7);
+      }
+    }
+
+    // Side lettering running cleanly HORIZONTALLY along the fuselage length!
+    const textU = Math.floor(((sideCenterU + (flipText ? -0.105 : 0.105) + 1) % 1) * C);
+    ctxMap.save();
+    ctxMap.translate(textU, 260);
+    ctxMap.rotate(flipText ? -Math.PI / 2 : Math.PI / 2);
+    ctxMap.fillStyle = '#141e2e';
+    ctxMap.font = '900 42px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctxMap.fillText('NORSKFREIGHT', -120, 0);
+    ctxMap.font = 'bold 28px monospace';
+    ctxMap.fillText('LN-WTJK', 390, 0);
+    ctxMap.restore();
+  };
+
+  drawSideDetails(0.5, false); // Starboard side
+  drawSideDetails(0.0, true);  // Port side
 
   const map = new THREE.CanvasTexture(cMap);
   map.colorSpace = THREE.SRGBColorSpace;
