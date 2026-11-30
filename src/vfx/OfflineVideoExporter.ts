@@ -24,11 +24,14 @@ export async function exportOfflineSmoothMP4(opts: OfflineExportOptions): Promis
     throw new Error('WebCodecs VideoEncoder is not supported in this browser.');
   }
 
-  // H.264 requires even width & height
-  const width = canvas.width - (canvas.width % 2);
-  const height = canvas.height - (canvas.height % 2);
+  // Cap to crisp Full HD (max 1920x1080, even dimensions) — supersampled from 2x Retina WebGL buffer!
+  const maxW = 1920;
+  const maxH = 1080;
+  const scale = Math.min(1, maxW / canvas.width, maxH / canvas.height);
+  const width = Math.max(2, Math.floor((canvas.width * scale) / 2) * 2);
+  const height = Math.max(2, Math.floor((canvas.height * scale) / 2) * 2);
 
-  // Offscreen 2D staging canvas if dimensions need even-pixel crop
+  // Offscreen 2D staging canvas for crisp downsampling & even-dimension alignment
   let captureCanvas: HTMLCanvasElement = canvas;
   let captureCtx: CanvasRenderingContext2D | null = null;
   if (width !== canvas.width || height !== canvas.height) {
@@ -36,6 +39,10 @@ export async function exportOfflineSmoothMP4(opts: OfflineExportOptions): Promis
     captureCanvas.width = width;
     captureCanvas.height = height;
     captureCtx = captureCanvas.getContext('2d');
+    if (captureCtx) {
+      captureCtx.imageSmoothingEnabled = true;
+      captureCtx.imageSmoothingQuality = 'high';
+    }
   }
 
   const target = new ArrayBufferTarget();
@@ -59,8 +66,8 @@ export async function exportOfflineSmoothMP4(opts: OfflineExportOptions): Promis
     },
   });
 
-  // Pick best supported H.264 profile (High Profile 4.0 -> Main -> Baseline)
-  const codecs = ['avc1.640028', 'avc1.4d0028', 'avc1.420028'];
+  // Pick best supported H.264 profile (AVC Level 5.1 supports up to 4K cleanly!)
+  const codecs = ['avc1.640033', 'avc1.4d0033', 'avc1.420033', 'avc1.640028', 'avc1.420028'];
   let chosenCodec = codecs[0];
   for (const c of codecs) {
     const sup = await VideoEncoder.isConfigSupported({
@@ -95,9 +102,9 @@ export async function exportOfflineSmoothMP4(opts: OfflineExportOptions): Promis
     onRenderFrame(i, dt);
     if (onProgress) onProgress(i + 1, totalFrames);
 
-    // 2. Copy to even-sized canvas if needed
+    // 2. Crisp supersampled downsample from 2x Retina WebGL canvas to Full HD staging canvas
     if (captureCtx) {
-      captureCtx.drawImage(canvas, 0, 0, width, height, 0, 0, width, height);
+      captureCtx.drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, width, height);
     }
 
     // 3. Backpressure so encoder queue never overflows
