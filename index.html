@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OSLO FREEPORT // Hangar 04 — Physical Simulation Showcase</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="canvas-container"></div>
+
+    <!-- Subtle Cinema Letterbox Bars (toggled in Cinema Mode) -->
+    <div id="letterbox-top" class="letterbox"></div>
+    <div id="letterbox-bottom" class="letterbox"></div>
+
+    <!-- Top-Left Title & Telemetry Badge -->
+    <header id="hud-header" class="hud-panel">
+      <div class="title-row">
+        <span class="badge-live">ACG 2026 · TOPIC 3</span>
+        <h1>OSLO FREEPORT <span class="accent">// HANGAR 04</span></h1>
+      </div>
+      <p class="subtitle">Rigid-Body Fracture &amp; Cinematic Wet-Tarmac Simulation</p>
+      <div class="telemetry-grid">
+        <div class="stat">
+          <span class="stat-label">FRAME</span>
+          <span class="stat-value" id="stat-frame">000 / 168</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">TIME</span>
+          <span class="stat-value" id="stat-time">0.00 s</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">ACTIVE BODIES</span>
+          <span class="stat-value" id="stat-bodies">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">SOLVER</span>
+          <span class="stat-value accent" id="stat-solver">RAPIER3D</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">FPS</span>
+          <span class="stat-value" id="stat-fps">60</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Top-Right Mode & Utility Bar -->
+    <div id="hud-topright" class="hud-panel">
+      <div class="btn-group">
+        <button id="btn-scene-hangar" class="hud-btn active" title="Main Hangar Crash Shot">
+          Hangar Crash
+        </button>
+        <button id="btn-scene-sandbox" class="hud-btn" title="Interactive Rigid-Body Solver Verification Sandbox">
+          Solver Sandbox
+        </button>
+      </div>
+      <div class="btn-group">
+        <button id="btn-audio" class="hud-btn" title="Toggle Synthesized Audio">
+          🔇 Audio Off
+        </button>
+        <button id="btn-cinema" class="hud-btn" title="Hide UI for Clean Cinema View (H)">
+          🎬 Cinema (H)
+        </button>
+        <button id="btn-screenshot" class="hud-btn" title="Download PNG Snapshot">
+          📷 Snapshot
+        </button>
+      </div>
+    </div>
+
+    <!-- Right Inspector Drawer -->
+    <aside id="hud-inspector" class="hud-panel">
+      <div class="section">
+        <div class="section-title">CAMERA ANGLE</div>
+        <div class="cam-grid" id="camera-buttons">
+          <button class="cam-btn active" data-cam="tenet">1 · Tenet Low</button>
+          <button class="cam-btn" data-cam="impact">2 · Impact Close</button>
+          <button class="cam-btn" data-cam="interior">3 · Atrium Inside</button>
+          <button class="cam-btn" data-cam="aerial">4 · Apron Wide</button>
+          <button class="cam-btn" data-cam="orbit">5 · Free Orbit</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">PHYSICS CORE (SWAPPABLE)</div>
+        <div class="solver-toggle">
+          <button id="btn-solver-rapier" class="hud-btn active">Rapier3D WASM</button>
+          <button id="btn-solver-custom" class="hud-btn">Custom Solver</button>
+        </div>
+        <p class="hint" id="solver-hint">
+          Modular <code>PhysicsEngine</code> interface — swap in hand-coded solver in Phase 2.
+        </p>
+      </div>
+
+      <div class="section" id="section-vfx">
+        <div class="section-title">VISUAL EFFECTS</div>
+        <label class="toggle-row"><input type="checkbox" id="fx-fire" checked /> Fire &amp; Ignition Glow</label>
+        <label class="toggle-row"><input type="checkbox" id="fx-sparks" checked /> Impact Sparks</label>
+        <label class="toggle-row"><input type="checkbox" id="fx-smoke" checked /> Dust &amp; Smoke Plume</label>
+        <label class="toggle-row"><input type="checkbox" id="fx-rain" checked /> Night Rain &amp; Mist</label>
+        <label class="toggle-row"><input type="checkbox" id="fx-shake" checked /> Impact Camera Shake</label>
+        <label class="toggle-row"><input type="checkbox" id="fx-bloom" checked /> Anamorphic Bloom &amp; Film</label>
+      </div>
+
+      <div class="section">
+        <div class="section-title">PHYSICS DEBUG</div>
+        <label class="toggle-row"><input type="checkbox" id="dbg-vel" /> Velocity Vectors</label>
+        <label class="toggle-row"><input type="checkbox" id="dbg-wire" /> Debris Wireframe</label>
+      </div>
+
+      <div class="section hidden" id="section-sandbox-controls">
+        <div class="section-title">SANDBOX ACTIONS</div>
+        <button id="btn-sandbox-fire" class="hud-btn full active">⚡ Launch Projectile (Click / Space)</button>
+        <button id="btn-sandbox-tower" class="hud-btn full">🧱 Reset Block Tower</button>
+        <button id="btn-sandbox-cradle" class="hud-btn full">🎱 Two-Way Collision Demo</button>
+      </div>
+    </aside>
+
+    <!-- Bottom Cinema Timeline Bar -->
+    <footer id="hud-timeline" class="hud-panel">
+      <div class="transport-controls">
+        <button id="btn-play" class="hud-btn primary" title="Play / Pause (Space)">⏸ Pause</button>
+        <button id="btn-replay" class="hud-btn" title="Restart Simulation (R)">↺ Replay</button>
+        <button id="btn-step" class="hud-btn" title="Step 1 Frame (.)">⏭ +1f</button>
+      </div>
+
+      <div class="scrubber-wrap">
+        <div class="phase-markers">
+          <span class="marker" style="left: 0%">Approach</span>
+          <span class="marker impact" style="left: 31%">Glass (f61)</span>
+          <span class="marker fracture" style="left: 44%">Fracture (f67)</span>
+          <span class="marker" style="left: 78%">Settle</span>
+        </div>
+        <input type="range" id="timeline-slider" min="0" max="168" value="0" step="1" />
+      </div>
+
+      <div class="speed-controls">
+        <span class="speed-label">SPEED</span>
+        <button class="speed-btn" data-speed="0.1">0.1×</button>
+        <button class="speed-btn" data-speed="0.25">0.25×</button>
+        <button class="speed-btn" data-speed="0.5">0.5×</button>
+        <button class="speed-btn active" data-speed="1">1×</button>
+      </div>
+    </footer>
+
+    <!-- Subtle hint when HUD is hidden -->
+    <div id="cinema-hint" class="hidden">Press <strong>H</strong> to show controls · <strong>R</strong> to replay · <strong>Space</strong> to pause</div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

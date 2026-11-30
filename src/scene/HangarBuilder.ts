@@ -1,0 +1,560 @@
+import * as THREE from 'three';
+import { createCorrugatedMetalTextures, createSignageTexture } from './ProceduralTextures';
+
+export interface FractureShardSpec {
+  id: string;
+  mesh: THREE.Mesh;
+  initialPosition: THREE.Vector3;
+  initialQuaternion: THREE.Quaternion;
+  halfExtents: [number, number, number];
+  mass: number;
+  kind: 'glass' | 'steel';
+  /** Distance from impact center (used for realistic shockwave release order) */
+  distFromImpact: number;
+}
+
+export interface HangarBuildResult {
+  root: THREE.Group;
+  shards: FractureShardSpec[];
+  staticColliders: Array<{
+    id: string;
+    position: THREE.Vector3;
+    halfExtents: [number, number, number];
+  }>;
+  impactPoint: THREE.Vector3;
+}
+
+/**
+ * Builds the Oslo Freeport Hangar Complex:
+ * - Central Illuminated Glass Atrium (x: -9..+13, y: 0..12.8, z: -18..-42)
+ *   with detailed interior (steel columns, mezzanine catwalk, cargo crates, glowing bays)
+ *   and pre-fractured glass curtain wall + detachable steel mullions in the impact zone!
+ * - Flanking Left & Right Corrugated Steel Hangars with sliding doors & floodlights
+ * - Airport apron props: yellow safety bollards, taxiway lights, floodlight masts, tow tug
+ */
+export function buildHangarComplex(): HangarBuildResult {
+  const root = new THREE.Group();
+  root.name = 'OsloFreeportHangar';
+
+  const metalTex = createCorrugatedMetalTextures();
+  const signTex = createSignageTexture();
+
+  const corrugatedMat = new THREE.MeshStandardMaterial({
+    map: metalTex.map,
+    bumpMap: metalTex.bumpMap,
+    bumpScale: 0.04,
+    roughnessMap: metalTex.roughnessMap,
+    roughness: 0.55,
+    metalness: 0.62,
+  });
+
+  const darkSteelMat = new THREE.MeshStandardMaterial({
+    color: '#1b232e',
+    roughness: 0.42,
+    metalness: 0.82,
+  });
+
+  const concreteMat = new THREE.MeshStandardMaterial({
+    color: '#2d3540',
+    roughness: 0.85,
+    metalness: 0.08,
+  });
+
+  const warmPanelMat = new THREE.MeshStandardMaterial({
+    color: '#8f6c47',
+    roughness: 0.48,
+    metalness: 0.32,
+  });
+
+  const intactGlassMat = new THREE.MeshPhysicalMaterial({
+    color: '#1f3d56',
+    roughness: 0.08,
+    metalness: 0.12,
+    transmission: 0.45,
+    transparent: true,
+    opacity: 0.72,
+    reflectivity: 0.95,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
+    side: THREE.DoubleSide,
+  });
+
+  const shardGlassMat = new THREE.MeshPhysicalMaterial({
+    color: '#5fa4cc',
+    emissive: '#102436',
+    emissiveIntensity: 0.35,
+    roughness: 0.06,
+    metalness: 0.18,
+    transparent: true,
+    opacity: 0.78,
+    reflectivity: 1.0,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    side: THREE.DoubleSide,
+  });
+
+  const yellowHazardMat = new THREE.MeshStandardMaterial({
+    color: '#eab308',
+    roughness: 0.42,
+    metalness: 0.25,
+  });
+
+  const floodBulbMat = new THREE.MeshBasicMaterial({ color: '#eef7ff' });
+  const warmLightBarMat = new THREE.MeshBasicMaterial({ color: '#ffd89b' });
+
+  const staticColliders: HangarBuildResult['staticColliders'] = [];
+  const shards: FractureShardSpec[] = [];
+
+  // Impact center on the central glass atrium facade
+  const facadeZ = -18.0;
+  const impactPoint = new THREE.Vector3(2.2, 3.6, facadeZ);
+
+  // =========================================================================
+  // 1. CENTRAL GLASS ATRIUM STRUCTURE (x: -9 to +13, width = 22m, height = 12.6m)
+  // =========================================================================
+  const atriumCenterX = 2.0;
+  const atriumW = 22.0;
+  const atriumH = 12.6;
+  const atriumD = 24.0;
+  const atriumBackZ = facadeZ - atriumD;
+
+  // Interior floor (concrete)
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(atriumW, 0.25, atriumD), concreteMat);
+  floor.position.set(atriumCenterX, 0.12, facadeZ - atriumD * 0.5);
+  floor.receiveShadow = true;
+  root.add(floor);
+
+  // Back & side interior walls
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(atriumW, atriumH, 0.6), corrugatedMat);
+  backWall.position.set(atriumCenterX, atriumH * 0.5, atriumBackZ);
+  backWall.receiveShadow = true;
+  root.add(backWall);
+  staticColliders.push({
+    id: 'atrium_back_wall',
+    position: new THREE.Vector3(atriumCenterX, atriumH * 0.5, atriumBackZ),
+    halfExtents: [atriumW * 0.5, atriumH * 0.5, 0.5],
+  });
+
+  for (const sx of [-9.0, 13.0]) {
+    const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.6, atriumH, atriumD), corrugatedMat);
+    sideWall.position.set(sx, atriumH * 0.5, facadeZ - atriumD * 0.5);
+    sideWall.receiveShadow = true;
+    root.add(sideWall);
+    staticColliders.push({
+      id: `atrium_side_${sx}`,
+      position: new THREE.Vector3(sx, atriumH * 0.5, facadeZ - atriumD * 0.5),
+      halfExtents: [0.45, atriumH * 0.5, atriumD * 0.5],
+    });
+  }
+
+  // Heavy Cantilevered Roof Fascia & Steel Truss Overhang
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(atriumW + 2.2, 0.95, atriumD + 2.6), darkSteelMat);
+  roof.position.set(atriumCenterX, atriumH + 0.45, facadeZ - atriumD * 0.5 + 0.8);
+  roof.castShadow = true;
+  root.add(roof);
+
+  // Architectural cornice trim strip
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(atriumW + 2.5, 0.28, 0.35), concreteMat);
+  trim.position.set(atriumCenterX, atriumH + 0.92, facadeZ + 1.45);
+  root.add(trim);
+
+  // Glowing "OSLO FREEPORT // HANGAR 04" Architectural Signage on Fascia
+  const signMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(11.5, 1.55),
+    new THREE.MeshBasicMaterial({ map: signTex })
+  );
+  signMesh.position.set(atriumCenterX, atriumH + 0.45, facadeZ + 2.15);
+  root.add(signMesh);
+
+  // =========================================================================
+  // 2. INTERIOR ATRIUM DEPTH (Mezzanine, Steel H-Columns, Cargo Pallets, Bay Lights)
+  // =========================================================================
+  // Interior mezzanine catwalk along the back
+  const mezz = new THREE.Mesh(new THREE.BoxGeometry(atriumW - 1.2, 0.32, 5.5), darkSteelMat);
+  mezz.position.set(atriumCenterX, 5.6, atriumBackZ + 3.2);
+  root.add(mezz);
+
+  // Mezzanine railing
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(atriumW - 1.4, 0.08, 0.08), yellowHazardMat);
+  rail.position.set(atriumCenterX, 6.7, atriumBackZ + 5.9);
+  root.add(rail);
+
+  // Interior structural H-columns
+  for (const cx of [-4.2, 8.2]) {
+    for (const cz of [-25.5, -34.5]) {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.55, atriumH, 0.55), darkSteelMat);
+      col.position.set(cx, atriumH * 0.5, cz);
+      col.castShadow = true;
+      root.add(col);
+    }
+  }
+
+  // Overhead interior truss beams + warm glowing high-bay light bars
+  for (let bz = facadeZ - 4.0; bz > atriumBackZ + 2; bz -= 5.2) {
+    const truss = new THREE.Mesh(new THREE.BoxGeometry(atriumW - 1, 0.45, 0.35), darkSteelMat);
+    truss.position.set(atriumCenterX, atriumH - 0.7, bz);
+    root.add(truss);
+
+    for (const lx of [-4.0, 2.0, 8.0]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.28), warmLightBarMat);
+      bar.position.set(lx, atriumH - 0.96, bz);
+      root.add(bar);
+    }
+  }
+
+  // Interior high-security cargo crates & gold-bar vault pallets (Tenet Easter egg!)
+  const crateMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.65, metalness: 0.35 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.25, metalness: 0.9 });
+  const cratePositions: Array<[number, number, number, number, number, number]> = [
+    [-6.2, 1.1, -24.5, 2.4, 2.0, 2.6],
+    [-6.0, 1.0, -29.0, 2.2, 1.8, 2.2],
+    [9.8, 1.2, -25.2, 2.5, 2.2, 2.8],
+    [10.0, 1.0, -30.5, 2.0, 1.8, 2.4],
+    [2.0, 0.7, -33.5, 3.2, 1.2, 2.0],
+  ];
+  for (const [x, y, z, w, h, d] of cratePositions) {
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), crateMat);
+    crate.position.set(x, y, z);
+    crate.castShadow = true;
+    crate.receiveShadow = true;
+    root.add(crate);
+  }
+  // Pallet of gleaming Freeport bullion crates near the back
+  for (let i = 0; i < 4; i++) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.35, 0.9), goldMat);
+    bar.position.set(1.0 + i * 0.75, 1.48, -33.5);
+    root.add(bar);
+  }
+
+  // =========================================================================
+  // 3. CURTAIN WALL GRID: INTACT BAYS + PRE-FRACTURED IMPACT ZONE!
+  // =========================================================================
+  // 8 columns across x = -9 to +13 (bayW = 2.75m), 4 rows across y = 0 to 12.4 (bayH = 3.1m)
+  const cols = 8;
+  const rows = 4;
+  const bayW = atriumW / cols;
+  const bayH = 3.1;
+  const startX = -9.0;
+
+  let shardIdx = 0;
+
+  // Helper to check if a bay (col, row) is in the 747 impact fracture zone
+  // Aircraft nose impacts around x = 2.2 (cols 2..6, rows 0..2)
+  const isFractureBay = (c: number, r: number): boolean => {
+    return c >= 2 && c <= 6 && r <= 2;
+  };
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const bx = startX + (c + 0.5) * bayW;
+      const by = (r + 0.5) * bayH;
+
+      // Architectural checkerboard accent panels on outer upper/side bays (nod to original design, upgraded!)
+      const isAccentPanel =
+        !isFractureBay(c, r) &&
+        ((c === 0 && (r === 1 || r === 3)) ||
+          (c === 1 && r === 2) ||
+          (c === 7 && (r === 0 || r === 2)));
+
+      if (!isFractureBay(c, r)) {
+        // Static intact bay
+        const pane = new THREE.Mesh(
+          new THREE.BoxGeometry(bayW - 0.14, bayH - 0.14, 0.1),
+          isAccentPanel ? warmPanelMat : intactGlassMat
+        );
+        pane.position.set(bx, by, facadeZ);
+        root.add(pane);
+      } else {
+        // FRACTURABLE BAY: Subdivide into a 2x2 grid where each cell splits diagonally
+        // into 2 sharp jagged triangular tempered-glass shards (8 jagged shards/bay = 120 shards!)
+        const subX = 2;
+        const subY = 2;
+        const sw = (bayW - 0.16) / subX;
+        const sh = (bayH - 0.16) / subY;
+
+        for (let sy = 0; sy < subY; sy++) {
+          for (let sx = 0; sx < subX; sx++) {
+            const cx = bx - (bayW - 0.16) * 0.5 + (sx + 0.5) * sw;
+            const cy = by - (bayH - 0.16) * 0.5 + (sy + 0.5) * sh;
+            const flip = (sx + sy + c + r) % 2 === 0;
+            const hw = sw * 0.49;
+            const hh = sh * 0.49;
+
+            const tris: Array<Array<[number, number]>> = flip
+              ? [
+                  [[-hw, -hh], [hw, -hh], [hw, hh]],
+                  [[-hw, -hh], [hw, hh], [-hw, hh]],
+                ]
+              : [
+                  [[-hw, -hh], [hw, -hh], [-hw, hh]],
+                  [[hw, -hh], [hw, hh], [-hw, hh]],
+                ];
+
+            for (const tri of tris) {
+              // Centroid in local cell space
+              const mx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3;
+              const my = (tri[0][1] + tri[1][1] + tri[2][1]) / 3;
+
+              const shape = new THREE.Shape();
+              shape.moveTo(tri[0][0] - mx, tri[0][1] - my);
+              shape.lineTo(tri[1][0] - mx, tri[1][1] - my);
+              shape.lineTo(tri[2][0] - mx, tri[2][1] - my);
+              shape.closePath();
+
+              const geo = new THREE.ExtrudeGeometry(shape, {
+                depth: 0.06,
+                bevelEnabled: false,
+              });
+              geo.translate(0, 0, -0.03);
+
+              const mesh = new THREE.Mesh(geo, shardGlassMat);
+              const px = cx + mx;
+              const py = cy + my;
+              mesh.position.set(px, py, facadeZ);
+              mesh.castShadow = true;
+
+              const dist = Math.hypot(px - impactPoint.x, (py - impactPoint.y) * 1.15);
+
+              shards.push({
+                id: `glass_${shardIdx++}`,
+                mesh,
+                initialPosition: mesh.position.clone(),
+                initialQuaternion: new THREE.Quaternion(),
+                halfExtents: [sw * 0.36, sh * 0.36, 0.05],
+                mass: 5.5,
+                kind: 'glass',
+                distFromImpact: dist,
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Vertical Steel Mullions & Horizontal Transoms (detachable in the impact zone!)
+  for (let c = 0; c <= cols; c++) {
+    const mx = startX + c * bayW;
+    const inZone = c >= 3 && c <= 6;
+    if (!inZone) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, atriumH, 0.28), darkSteelMat);
+      post.position.set(mx, atriumH * 0.5, facadeZ);
+      post.castShadow = true;
+      root.add(post);
+    } else {
+      // Split vertical mullion into 3 detachable steel beam segments in impact zone + static top segment
+      for (let seg = 0; seg < 3; seg++) {
+        const segY = (seg + 0.5) * bayH;
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.18, bayH - 0.08, 0.26), darkSteelMat);
+        beam.position.set(mx, segY, facadeZ);
+        beam.castShadow = true;
+        shards.push({
+          id: `steel_v_${c}_${seg}`,
+          mesh: beam,
+          initialPosition: beam.position.clone(),
+          initialQuaternion: new THREE.Quaternion(),
+          halfExtents: [0.09, (bayH - 0.1) * 0.48, 0.13],
+          mass: 38,
+          kind: 'steel',
+          distFromImpact: Math.hypot(mx - impactPoint.x, segY - impactPoint.y),
+        });
+      }
+      // Top row mullion stays intact
+      const topPost = new THREE.Mesh(new THREE.BoxGeometry(0.18, bayH, 0.28), darkSteelMat);
+      topPost.position.set(mx, 3.5 * bayH, facadeZ);
+      root.add(topPost);
+    }
+  }
+
+  for (let r = 1; r <= rows; r++) {
+    const my = r * bayH;
+    for (let c = 0; c < cols; c++) {
+      const mx = startX + (c + 0.5) * bayW;
+      const inZone = c >= 2 && c <= 6 && r <= 2;
+      const transom = new THREE.Mesh(new THREE.BoxGeometry(bayW - 0.06, 0.16, 0.24), darkSteelMat);
+      transom.position.set(mx, my, facadeZ);
+      transom.castShadow = true;
+      if (!inZone) {
+        root.add(transom);
+      } else {
+        shards.push({
+          id: `steel_h_${c}_${r}`,
+          mesh: transom,
+          initialPosition: transom.position.clone(),
+          initialQuaternion: new THREE.Quaternion(),
+          halfExtents: [(bayW - 0.1) * 0.48, 0.08, 0.12],
+          mass: 28,
+          kind: 'steel',
+          distFromImpact: Math.hypot(mx - impactPoint.x, my - impactPoint.y),
+        });
+      }
+    }
+  }
+
+  // =========================================================================
+  // 4. FLANKING LEFT & RIGHT CORRUGATED STEEL HANGARS
+  // =========================================================================
+  const buildSideHangar = (
+    centerX: number,
+    width: number,
+    height: number,
+    depth: number,
+    frontZ: number,
+    hasBigDoor: boolean
+  ) => {
+    const g = new THREE.Group();
+
+    // Main corrugated steel shell
+    const body = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), corrugatedMat);
+    body.position.set(centerX, height * 0.5, frontZ - depth * 0.5);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    g.add(body);
+
+    // Concrete foundation plinth
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(width + 0.2, 0.7, depth + 0.2), concreteMat);
+    plinth.position.set(centerX, 0.35, frontZ - depth * 0.5);
+    g.add(plinth);
+
+    // Low-pitched industrial gable roof
+    const roofGeo = new THREE.CylinderGeometry(0.1, width * 0.72, 1.9, 4);
+    roofGeo.rotateY(Math.PI / 4);
+    const pitchedRoof = new THREE.Mesh(roofGeo, darkSteelMat);
+    pitchedRoof.scale.set(1.0, 1.0, depth / width);
+    pitchedRoof.position.set(centerX, height + 0.92, frontZ - depth * 0.5);
+    g.add(pitchedRoof);
+
+    // Massive sliding hangar door with vertical ribs
+    if (hasBigDoor) {
+      const doorW = width * 0.58;
+      const doorH = height * 0.62;
+      const door = new THREE.Mesh(new THREE.BoxGeometry(doorW, doorH, 0.25), darkSteelMat);
+      door.position.set(centerX - width * 0.12, doorH * 0.5, frontZ + 0.12);
+      g.add(door);
+
+      // Yellow/black hazard stripe at base of door
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(doorW, 0.28, 0.28), yellowHazardMat);
+      stripe.position.set(centerX - width * 0.12, 0.22, frontZ + 0.14);
+      g.add(stripe);
+    }
+
+    // Structural exterior pilaster columns on front face
+    const numCols = Math.max(3, Math.floor(width / 4.5));
+    for (let i = 0; i <= numCols; i++) {
+      const px = centerX - width * 0.5 + (i / numCols) * width;
+      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.26, height, 0.28), darkSteelMat);
+      pilaster.position.set(px, height * 0.5, frontZ + 0.08);
+      g.add(pilaster);
+    }
+
+    // Exterior mounted high-intensity floodlight fixtures
+    const lightXs = [centerX - width * 0.3, centerX + width * 0.3];
+    for (const lx of lightXs) {
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.3, 0.4), darkSteelMat);
+      housing.position.set(lx, height - 1.1, frontZ + 0.22);
+      g.add(housing);
+
+      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.2, 0.08), floodBulbMat);
+      bulb.position.set(lx, height - 1.12, frontZ + 0.42);
+      g.add(bulb);
+    }
+
+    // Static collider for physics debris bouncing off side hangars
+    staticColliders.push({
+      id: `side_hangar_${centerX}`,
+      position: new THREE.Vector3(centerX, height * 0.5, frontZ - depth * 0.5),
+      halfExtents: [width * 0.5, height * 0.5, depth * 0.5],
+    });
+
+    root.add(g);
+  };
+
+  // Left hangar (behind aircraft approach path)
+  buildSideHangar(-19.5, 20.5, 9.4, 24.0, facadeZ + 1.0, true);
+  // Right hangar (framing right side of shot)
+  buildSideHangar(24.2, 22.0, 9.0, 24.0, facadeZ + 1.6, false);
+
+  // =========================================================================
+  // 5. AIRPORT APRON STORYTELLING PROPS (Bollards, Taxiway Edge Lights, Tow Tug)
+  // =========================================================================
+  // Yellow steel safety bollards protecting hangar corners
+  const bollardCoords: Array<[number, number]> = [
+    [-9.2, facadeZ + 1.6],
+    [-8.0, facadeZ + 1.6],
+    [13.2, facadeZ + 1.6],
+    [14.4, facadeZ + 1.6],
+    [22.5, facadeZ + 2.6],
+    [-12.0, facadeZ + 2.2],
+  ];
+  for (const [bx, bz] of bollardCoords) {
+    const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.05, 12), yellowHazardMat);
+    bollard.position.set(bx, 0.52, bz);
+    bollard.castShadow = true;
+    root.add(bollard);
+  }
+
+  // Illuminated blue/amber airport taxiway edge lights along apron foreground & sides
+  const blueLampMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
+  const amberLampMat = new THREE.MeshBasicMaterial({ color: '#f59e0b' });
+  for (let i = -3; i <= 4; i++) {
+    const lx = i * 9.5;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.35, 8), darkSteelMat);
+    post.position.set(lx, 0.17, 6.2);
+    root.add(post);
+
+    const globe = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 10, 10),
+      i % 2 === 0 ? blueLampMat : amberLampMat
+    );
+    globe.position.set(lx, 0.38, 6.2);
+    root.add(globe);
+  }
+
+  // Tall Airport Floodlight Mast on the far right apron
+  const mast = new THREE.Group();
+  mast.position.set(27.5, 0, -6.5);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, 15.5, 12), darkSteelMat);
+  pole.position.y = 7.75;
+  mast.add(pole);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.85, 0.6), darkSteelMat);
+  head.position.set(-0.3, 15.4, 0);
+  head.rotation.y = 0.5;
+  mast.add(head);
+  const headGlow = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.55, 0.12), floodBulbMat);
+  headGlow.position.set(-0.45, 15.35, 0.25);
+  headGlow.rotation.y = 0.5;
+  mast.add(headGlow);
+  root.add(mast);
+
+  // Parked Airport Pushback Tow Tug near right hangar
+  const tug = new THREE.Group();
+  tug.position.set(17.8, 0, -11.2);
+  tug.rotation.y = -0.55;
+  const tugBody = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.15, 2.0), yellowHazardMat);
+  tugBody.position.y = 0.9;
+  tugBody.castShadow = true;
+  tug.add(tugBody);
+  const tugCab = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 1.7), darkSteelMat);
+  tugCab.position.set(0.4, 1.85, 0);
+  tug.add(tugCab);
+  const tugBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), amberLampMat);
+  tugBeacon.position.set(0.4, 2.38, 0);
+  tug.add(tugBeacon);
+  const tugWheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 16);
+  tugWheelGeo.rotateX(Math.PI / 2);
+  for (const wx of [-1.2, 1.2]) {
+    for (const wz of [-0.95, 0.95]) {
+      const w = new THREE.Mesh(tugWheelGeo, new THREE.MeshStandardMaterial({ color: '#15181c', roughness: 0.9 }));
+      w.position.set(wx, 0.42, wz);
+      tug.add(w);
+    }
+  }
+  root.add(tug);
+
+  return {
+    root,
+    shards,
+    staticColliders,
+    impactPoint,
+  };
+}
