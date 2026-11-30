@@ -1,10 +1,11 @@
 """Stage the irregular shards and night lighting in the hangar shot."""
 
 import bpy
+from mathutils import Quaternion, Vector
 
 from build_graybox import material
 from build_light_study import area, wet_ground
-from sim.scenic_panels import PANELS, panel_center
+from sim.scenic_panels import PANELS
 
 
 def switch_visibility(obj, frame, hidden_before):
@@ -39,10 +40,23 @@ def make_shard(piece, shell, edge):
     return obj
 
 
-def add_fractures(scene, cache, shot):
+def rest_flat(orientation, axis, amount):
+    rotation = Quaternion(orientation)
+    face = rotation @ axis
+    upward = Vector((0, 0, 1 if face.z >= 0 else -1))
+    flat = face.rotation_difference(upward) @ rotation
+    return rotation.slerp(flat, amount)
+
+
+def fracture_start_frame(cache, shot):
     if (cache['version'] != 1 or cache['fps'] != shot['fps']
             or cache['frames'] != len(shot['frames']) or set(cache['releases']) != set(PANELS)):
         raise ValueError('the fracture cache does not belong to this shot')
+    return min(cache['releases'].values()) + 1
+
+
+def add_fractures(scene, cache, shot, display=None):
+    first_frame = fracture_start_frame(cache, shot)
     edge = material('Fractured edge', 0.115, roughness=0.90)
     for name, release in cache['releases'].items():
         panel = bpy.data.objects[name]
@@ -55,6 +69,7 @@ def add_fractures(scene, cache, shot):
         if piece['release'] != start_frame or len(piece['transforms']) != cache['frames'] - start_frame:
             raise ValueError(f"invalid animation range for {piece['id']}")
         shard = make_shard(piece, parent.data.materials[0], edge)
+        shard.parent = display
         for frame, (position, rotation) in enumerate(piece['transforms'], start_frame + 1):
             shard.location = position
             shard.rotation_quaternion = rotation
@@ -64,12 +79,11 @@ def add_fractures(scene, cache, shot):
             for key in curve.keyframe_points:
                 key.interpolation = 'LINEAR'
         switch_visibility(shard, start_frame + 1, True)
-    first_release = min(cache['releases'].values())
-    scene.timeline_markers.new('Fracture and light', frame=first_release + 1)
-    return first_release
+    scene.timeline_markers.new('Scenic panel fracture', frame=first_frame)
+    return first_frame - 1
 
 
-def light_night(scene, shot, release):
+def light_night(scene):
     wet_ground()
     scene.world.node_tree.nodes.get('Background').inputs[0].default_value = (.22, .29, .49, 1)
     scene.world.node_tree.nodes.get('Background').inputs[1].default_value = .16
@@ -79,18 +93,4 @@ def light_night(scene, shot, release):
             obj.data.color = (.43, .58, 1)
     area('Cool night fill', (-2.0, -4.8, 4.1), (1, 0, 1), (.47, .65, 1), 280, 4)
     area('Hangar wall light', (4.0, -1.65, 3.75), (4.18, -.28, 1.1), (.93, .84, .68), 110, 1.6)
-
-    item = next(body for body in shot['frames'][release]['objects'] if body['id'] == 'panel_center')
-    center = panel_center(item, shot['floor_z'])
-    data = bpy.data.lights.new('Warm fracture flash', 'POINT')
-    data.color = (1, .37, .070)
-    data.shadow_soft_size = .62
-    obj = bpy.data.objects.new(data.name, data)
-    bpy.context.collection.objects.link(obj)
-    obj.location = (center.x - .95, center.y - .80, center.z + .83)
-    for delay, power in ((-2, 0), (0, 84), (2, 1080), (6, 700), (12, 290), (24, 38), (48, 12)):
-        data.energy = power
-        data.keyframe_insert(data_path='energy', frame=max(1, release + 1 + delay))
-    for curve in data.animation_data.action.fcurves:
-        for key in curve.keyframe_points:
-            key.interpolation = 'LINEAR'
+    area('Airframe cutaway fill', (4.8, -3.25, 2.55), (2.7, .22, .62), (.76, .85, 1), 165, 2.9)

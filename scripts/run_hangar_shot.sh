@@ -18,11 +18,12 @@ fi
 export PYTHONDONTWRITEBYTECODE=1
 python3 -m sim.run scenes/hangar_rigid_shot.json --output cache/hangar_rigid_shot.json
 if [ "${1:-}" = "--fracture" ]; then
+    shift
     python3 -m sim.fracture scenes/hangar_rigid_shot.json cache/hangar_rigid_shot.json
     "$blender" --background blender/graybox.blend --python-exit-code 1 \
         --python blender/build_hangar_rigid_shot.py -- cache/hangar_rigid_shot.json \
         --fracture cache/hangar_fracture.json --output cache/hangar_fracture.blend \
-        --preview docs/preview/hangar_fracture.mp4
+        --preview docs/preview/hangar_fracture.mp4 "$@"
     exit
 fi
 "$blender" --background blender/graybox.blend --python-exit-code 1 \

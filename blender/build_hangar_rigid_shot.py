@@ -11,6 +11,7 @@ from mathutils import Quaternion
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path[:0] = [str(SCRIPT_DIR), str(SCRIPT_DIR.parent)]
+from airliner_asset import attach_airliner
 from build_graybox import aim, box, material
 from import_rigid_cache import validate_cache
 from render_graybox_preview import render_preview
@@ -20,14 +21,26 @@ from sim.scenic_panels import PANELS, panel_center
 CARRIER = 'carrier'
 NOSE_REACH = 2.75  # Extent of the existing graybox mesh from its root.
 DISPLAY_NOSE_AHEAD = 0.27
+GRAYBOX_LENGTH = 5.4
+HERO_LENGTH = 7.0
 
 
-def stage_panels():
+def stage_panels(hero_layout):
     for name in ('Prop panel', 'Prop case', 'Prop block'):
         bpy.data.objects.remove(bpy.data.objects[name], do_unlink=True)
-    for obj in bpy.context.scene.objects:
+    for obj in list(bpy.context.scene.objects):
         if obj.name.startswith(('Hangar', 'Door', 'Cladding seam', 'High window')):
-            obj.location.x += 0.20
+            if hero_layout:
+                bpy.data.objects.remove(obj, do_unlink=True)
+            else:
+                obj.location.x += .20
+
+    if hero_layout:
+        for mark in bpy.context.scene.objects:
+            if mark.name.startswith(('Apron dash', 'Apron edge stripe')):
+                mark.location.z = -.009
+                mark.scale.z = .09
+        return {}
 
     stripe = material('Scenic panel marking', 0.22)
     objects = {}
@@ -47,10 +60,10 @@ def place_panel(panel, item, floor_z):
     panel.rotation_quaternion = Quaternion(item['rotation'])
 
 
-def bake_motion(scene, cache):
+def bake_motion(scene, cache, hero_layout=False):
     aircraft = bpy.data.objects['Aircraft graybox']
     aircraft.animation_data_clear()
-    panels = stage_panels()
+    panels = stage_panels(hero_layout)
     radii = {body['id']: body['radius'] for body in cache['bodies']}
     contact_frame = None
     for frame in cache['frames']:
@@ -62,10 +75,11 @@ def bake_motion(scene, cache):
                 aircraft.location = (x - NOSE_REACH + DISPLAY_NOSE_AHEAD, y, z - radii[CARRIER])
                 aircraft.keyframe_insert(data_path='location', frame=number)
             else:
-                panel = panels[name]
-                place_panel(panel, item, cache['floor_z'])
-                panel.keyframe_insert(data_path='location', frame=number)
-                panel.keyframe_insert(data_path='rotation_quaternion', frame=number)
+                if name in panels:
+                    panel = panels[name]
+                    place_panel(panel, item, cache['floor_z'])
+                    panel.keyframe_insert(data_path='location', frame=number)
+                    panel.keyframe_insert(data_path='rotation_quaternion', frame=number)
                 if name == 'panel_center' and contact_frame is None:
                     if sqrt(sum(value * value for value in item['velocity'])) > 0.1:
                         contact_frame = number
@@ -78,9 +92,10 @@ def bake_motion(scene, cache):
                 key.interpolation = 'LINEAR'
     scene.timeline_markers.clear()
     scene.timeline_markers.new('Approach', frame=1)
-    scene.timeline_markers.new('First panel response', frame=contact_frame)
+    if not hero_layout:
+        scene.timeline_markers.new('First panel response', frame=contact_frame)
+        print(f'First panel response at frame {contact_frame}')
     scene.timeline_markers.new('Aftermath', frame=len(cache['frames']))
-    print(f'First panel response at frame {contact_frame}')
 
 
 def main():
@@ -88,6 +103,7 @@ def main():
     parser.add_argument('cache', type=Path)
     parser.add_argument('--output', default=Path('cache/hangar_rigid_shot.blend'), type=Path)
     parser.add_argument('--preview', type=Path)
+    parser.add_argument('--debris-seed', type=int, default=51, help='repeatable nose-fragment layout')
     parser.add_argument('--fracture', type=Path, help='add the associated fracture cache and night treatment')
     args = parser.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
     cache = json.loads(args.cache.read_text(encoding='utf-8'))
@@ -98,20 +114,45 @@ def main():
     scene = bpy.context.scene
     if scene.camera is None or 'Aircraft graybox' not in bpy.data.objects:
         parser.error('load blender/graybox.blend before building this shot')
-    bake_motion(scene, cache)
+    length = HERO_LENGTH if args.fracture else GRAYBOX_LENGTH
+    bake_motion(scene, cache, hero_layout=bool(args.fracture))
+    carrier = bpy.data.objects['Aircraft graybox']
+    fuselage = attach_airliner(carrier, NOSE_REACH, length)
 
     scene.camera.data.type = 'PERSP'
     scene.camera.data.lens = 36
     scene.camera.location = (-5.7, -11.9, 1.70)
     aim(scene.camera, (-0.10, 0.22, 1.30))
     if args.fracture:
-        from hangar_fracture import add_fractures, light_night
+        from aircraft_debris import add_aircraft_debris
+        from facade_fracture import add_facade_debris
+        from hangar_fracture import fracture_start_frame, light_night
+        from reference_layout import (adapt_airliner, lock_facade_camera, nose_tip_in_carrier_space,
+                                      stage_foreground_approach, stage_reference_hangar)
+
         fracture = json.loads(args.fracture.read_text(encoding='utf-8'))
-        release = add_fractures(scene, fracture, cache)
-        light_night(scene, cache, release)
-        scene.camera.data.lens = 34
-        scene.camera.location = (-4.4, -10.15, .70)
-        aim(scene.camera, (0.42, 0.16, .93))
+        contact = fracture_start_frame(fracture, cache)
+        light_night(scene)
+        adapt_airliner(carrier, fuselage)
+        nose_tip = nose_tip_in_carrier_space(carrier, fuselage)
+        panes, vertical, horizontal = stage_reference_hangar()
+        last = len(cache['frames'])
+        scene.frame_set(contact)
+        nose_height = carrier.location.z + nose_tip.z
+        col = 5
+        row = min((r for c, r in panes if c == col),
+                  key=lambda r: abs(panes[col, r].location.z - nose_height))
+        target = panes[col, row]
+        add_aircraft_debris(scene, carrier, fuselage, cache, min(contact + 1, last - 1),
+                            length / GRAYBOX_LENGTH, NOSE_REACH, args.debris_seed)
+        stage_foreground_approach(scene, carrier, nose_tip, target, contact)
+        neighbor = row + 1 if (col, row + 1) in panes else row - 1
+        add_facade_debris(
+            scene, cache, contact,
+            (target, panes[col - 1, row], panes[col, neighbor], panes[col - 1, neighbor]),
+            (vertical[col, row], horizontal[col, max(row, neighbor)]),
+        )
+        lock_facade_camera(scene.camera)
     scene.render.resolution_x = 960
     scene.render.resolution_y = 432
     scene.render.fps = cache['fps']
