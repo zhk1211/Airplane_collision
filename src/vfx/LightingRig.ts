@@ -192,32 +192,32 @@ export function buildLightingRig(scene: THREE.Scene, renderer: THREE.WebGLRender
   rimLight.position.set(32, 18, -34);
   root.add(rimLight);
 
-  // 4. Warm Tungsten Interior Hangar Atrium Lights (center light casts real shadows through glass mullions!)
-  const atriumSpot = new THREE.SpotLight('#ffba66', 180, 48, Math.PI / 2.2, 0.65, 1.45);
-  atriumSpot.position.set(2.2, 11.2, -24.5);
+  // 4. Warm Tungsten Interior Hangar Atrium Lights (pointed straight down inside atrium so no foreground tarmac glare!)
+  const atriumSpot = new THREE.SpotLight('#ffba66', 92, 30, Math.PI / 3.2, 0.72, 1.65);
+  atriumSpot.position.set(2.2, 11.2, -24.0);
   atriumSpot.castShadow = true;
   atriumSpot.shadow.mapSize.set(2048, 2048);
   atriumSpot.shadow.bias = -0.0005;
   const atriumTarget = new THREE.Object3D();
-  atriumTarget.position.set(2.0, 0.5, -14.0);
+  atriumTarget.position.set(2.0, 0.0, -23.0);
   root.add(atriumTarget);
   atriumSpot.target = atriumTarget;
   root.add(atriumSpot);
 
   const atriumFillPositions: Array<[number, number, number, number]> = [
-    [-4.2, 9.8, -23.0, 68],
-    [8.2, 9.8, -23.0, 68],
-    [2.0, 9.5, -33.0, 75],
+    [-4.2, 9.8, -24.0, 48],
+    [8.2, 9.8, -24.0, 48],
+    [2.0, 9.5, -33.0, 62],
   ];
   for (const [x, y, z, intensity] of atriumFillPositions) {
-    const pt = new THREE.PointLight('#ffbd69', intensity, 32, 1.55);
+    const pt = new THREE.PointLight('#ffbd69', intensity, 28, 1.65);
     pt.position.set(x, y, z);
     root.add(pt);
   }
 
-  // 5. Controlled Cool-White Exterior Floodlights (no tarmac glare blowouts)
+  // 5. Controlled Cool-White Exterior Floodlights (no milky glare on foreground wet asphalt!)
   const addFlood = (px: number, py: number, pz: number, tx: number, ty: number, tz: number, intensity: number) => {
-    const spot = new THREE.SpotLight('#d8ecff', intensity, 62, Math.PI / 3.4, 0.72, 1.55);
+    const spot = new THREE.SpotLight('#d8ecff', intensity, 52, Math.PI / 3.6, 0.75, 1.7);
     spot.position.set(px, py, pz);
     const target = new THREE.Object3D();
     target.position.set(tx, ty, tz);
@@ -225,9 +225,9 @@ export function buildLightingRig(scene: THREE.Scene, renderer: THREE.WebGLRender
     spot.target = target;
     root.add(spot);
   };
-  addFlood(-13.5, 8.3, -16.5, -10, 0, -4, 34);
-  addFlood(17.5, 7.9, -15.9, 10, 0, -4, 36);
-  addFlood(27.0, 15.2, -6.2, 4, 2, -16, 58);
+  addFlood(-13.5, 8.3, -16.5, -12, 0, -10, 16);
+  addFlood(17.5, 7.9, -15.9, 14, 0, -10, 18);
+  addFlood(27.0, 15.2, -6.2, 6, 2, -18, 28);
 
   // 6. Shadow-Casting Dynamic Impact Fire Light (Tenet IMAX golden-amber explosion wash!)
   const impactFireLight = new THREE.PointLight('#ff8a1f', 0, 56, 1.45);

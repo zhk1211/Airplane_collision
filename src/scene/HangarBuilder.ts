@@ -4,6 +4,7 @@ import { createCorrugatedMetalTextures, createSignageTexture } from './Procedura
 export interface FractureShardSpec {
   id: string;
   mesh: THREE.Mesh;
+  bayKey?: string;
   initialPosition: THREE.Vector3;
   initialQuaternion: THREE.Quaternion;
   halfExtents: [number, number, number];
@@ -13,9 +14,16 @@ export interface FractureShardSpec {
   distFromImpact: number;
 }
 
+export interface IntactBayPane {
+  bayKey: string;
+  mesh: THREE.Mesh;
+  distFromImpact: number;
+}
+
 export interface HangarBuildResult {
   root: THREE.Group;
   shards: FractureShardSpec[];
+  intactBayPanes: IntactBayPane[];
   staticColliders: Array<{
     id: string;
     position: THREE.Vector3;
@@ -67,31 +75,35 @@ export function buildHangarComplex(): HangarBuildResult {
   });
 
   const intactGlassMat = new THREE.MeshPhysicalMaterial({
-    color: '#1f3d56',
-    roughness: 0.08,
-    metalness: 0.12,
-    transmission: 0.45,
-    transparent: true,
-    opacity: 0.72,
-    reflectivity: 0.95,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
-    side: THREE.DoubleSide,
-  });
-
-  const shardGlassMat = new THREE.MeshPhysicalMaterial({
-    color: '#9ec8df',
-    roughness: 0.04,
-    metalness: 0.05,
-    transmission: 0.68,
-    thickness: 0.08,
+    color: '#182b3b',
+    roughness: 0.05,
+    metalness: 0.08,
+    transmission: 0.58,
     ior: 1.52,
     transparent: true,
     opacity: 0.62,
     reflectivity: 1.0,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.03,
-    envMapIntensity: 2.2,
+    clearcoatRoughness: 0.04,
+    envMapIntensity: 1.85,
+    side: THREE.DoubleSide,
+  });
+
+  // Crystal-clear high-Fresnel tempered glass shard material:
+  // Nearly transparent face-on (no milky opaque cardboard look!) with razor-sharp specular/Fresnel edge glints!
+  const shardGlassMat = new THREE.MeshPhysicalMaterial({
+    color: '#c8e4f5',
+    roughness: 0.03,
+    metalness: 0.05,
+    transmission: 0.88,
+    thickness: 0.03,
+    ior: 1.52,
+    transparent: true,
+    opacity: 0.28,
+    reflectivity: 1.0,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    envMapIntensity: 3.2,
     side: THREE.DoubleSide,
   });
 
@@ -106,6 +118,7 @@ export function buildHangarComplex(): HangarBuildResult {
 
   const staticColliders: HangarBuildResult['staticColliders'] = [];
   const shards: FractureShardSpec[] = [];
+  const intactBayPanes: IntactBayPane[] = [];
 
   // Impact center on the central glass atrium facade
   const facadeZ = -18.0;
@@ -267,26 +280,39 @@ export function buildHangarComplex(): HangarBuildResult {
         pane.position.set(bx, by, facadeZ);
         root.add(pane);
       } else {
-        // FRACTURABLE BAY: True 2D Clipped Voronoi Tessellation!
-        // Generates 10 irregular 4-to-7-sided jagged tempered-glass shards per bay (150 organic shards!)
+        // 1. SEAMLESS INTACT GLASS PANE (visible before impact — ZERO cracks before f61!)
+        const bayKey = `bay_${c}_${r}`;
+        const bayDist = Math.hypot(bx - impactPoint.x, (by - impactPoint.y) * 1.12);
+        const intactPane = new THREE.Mesh(
+          new THREE.BoxGeometry(bayW - 0.14, bayH - 0.14, 0.04),
+          intactGlassMat
+        );
+        intactPane.position.set(bx, by, facadeZ);
+        root.add(intactPane);
+        intactBayPanes.push({
+          bayKey,
+          mesh: intactPane,
+          distFromImpact: bayDist,
+        });
+
+        // 2. HIDDEN PRE-FRACTURED VORONOI SHARDS (swapped in instantaneously when bay shatters!)
+        // Finer 14-shard irregular Voronoi pattern with razor-thin 2cm tempered glass
         const innerW = bayW - 0.16;
         const innerH = bayH - 0.16;
         const hw = innerW * 0.5;
         const hh = innerH * 0.5;
 
-        // Deterministic jittered Voronoi seeds inside [-hw, hw] x [-hh, hh]
-        const numSites = 10;
+        const numSites = 14;
         const sites: Array<[number, number]> = [];
         for (let i = 0; i < numSites; i++) {
           const seed = (c * 31 + r * 17 + i * 53 + 7);
           const rx = Math.sin(seed * 12.9898) * 43758.5453;
           const ry = Math.sin(seed * 78.233) * 43758.5453;
-          const ux = (rx - Math.floor(rx)) * 0.88 + 0.06;
-          const uy = (ry - Math.floor(ry)) * 0.88 + 0.06;
+          const ux = (rx - Math.floor(rx)) * 0.90 + 0.05;
+          const uy = (ry - Math.floor(ry)) * 0.90 + 0.05;
           sites.push([(ux - 0.5) * innerW, (uy - 0.5) * innerH]);
         }
 
-        // Clip initial bay rectangle against perpendicular bisector of every other site
         const clipPolygon = (
           poly: Array<[number, number]>,
           px: number,
@@ -334,7 +360,6 @@ export function buildHangarComplex(): HangarBuildResult {
           }
           if (poly.length < 3) continue;
 
-          // Compute centroid & bounding half-extents
           let cx = 0;
           let cy = 0;
           for (const pt of poly) {
@@ -344,12 +369,12 @@ export function buildHangarComplex(): HangarBuildResult {
           cx /= poly.length;
           cy /= poly.length;
 
-          let maxDx = 0.08;
-          let maxDy = 0.08;
+          let maxDx = 0.06;
+          let maxDy = 0.06;
           const shape = new THREE.Shape();
           poly.forEach((pt, idx) => {
-            const lx = (pt[0] - cx) * 0.97;
-            const ly = (pt[1] - cy) * 0.97;
+            const lx = (pt[0] - cx) * 0.94;
+            const ly = (pt[1] - cy) * 0.94;
             maxDx = Math.max(maxDx, Math.abs(lx));
             maxDy = Math.max(maxDy, Math.abs(ly));
             if (idx === 0) shape.moveTo(lx, ly);
@@ -357,28 +382,30 @@ export function buildHangarComplex(): HangarBuildResult {
           });
           shape.closePath();
 
-          // Razor-thin 2.5cm tempered architectural glass shard!
+          // Razor-thin 1.8cm tempered glass shard
           const geo = new THREE.ExtrudeGeometry(shape, {
-            depth: 0.026,
+            depth: 0.018,
             bevelEnabled: false,
           });
-          geo.translate(0, 0, -0.013);
+          geo.translate(0, 0, -0.009);
 
           const mesh = new THREE.Mesh(geo, shardGlassMat);
           const px = bx + cx;
           const py = by + cy;
           mesh.position.set(px, py, facadeZ);
-          mesh.castShadow = true;
+          mesh.visible = false; // Hidden until bay shatters!
+          mesh.castShadow = false;
 
           const dist = Math.hypot(px - impactPoint.x, (py - impactPoint.y) * 1.12);
 
           shards.push({
             id: `glass_${shardIdx++}`,
             mesh,
+            bayKey,
             initialPosition: mesh.position.clone(),
             initialQuaternion: new THREE.Quaternion(),
-            halfExtents: [maxDx * 0.72, maxDy * 0.72, 0.03],
-            mass: Math.max(1.8, maxDx * maxDy * 14.0),
+            halfExtents: [maxDx * 0.65, maxDy * 0.65, 0.025],
+            mass: Math.max(1.2, maxDx * maxDy * 11.0),
             kind: 'glass',
             distFromImpact: dist,
           });
@@ -609,6 +636,7 @@ export function buildHangarComplex(): HangarBuildResult {
   return {
     root,
     shards,
+    intactBayPanes,
     staticColliders,
     impactPoint,
   };

@@ -436,8 +436,12 @@ async function bootstrap() {
           substeps++;
         }
       } else {
-        // Keep subtle fire flicker alive while paused
-        hangarScene.lighting.update(now * 0.001, hangarScene.vfx.currentFireIntensity, 0.5);
+        // Keep subtle fire flicker alive while paused without faking pre-impact firelight
+        hangarScene.lighting.update(
+          now * 0.001,
+          hangarScene.lastFireLightLevel,
+          hangarScene.oilBurn
+        );
       }
 
       cameraDirector.update(rawDt, hangarScene.simTime);

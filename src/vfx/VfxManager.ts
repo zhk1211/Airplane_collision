@@ -66,8 +66,8 @@ export class VfxManager {
   private sparkPosAttr: THREE.BufferAttribute;
   private sparkLines: THREE.LineSegments;
 
-  // 500 Instanced Micro-Splinters (kills the "CG block" look!)
-  private splinterCount = 500;
+  // 2200 Instanced Tempered-Glass "Diamond Sugar" Micro-Splinters (real tempered glass burst!)
+  private splinterCount = 2200;
   private splinters: MicroSplinter[] = [];
   private splinterMesh: THREE.InstancedMesh;
   private dummy = new THREE.Object3D();
@@ -142,21 +142,23 @@ export class VfxManager {
     this.sparkLines.frustumCulled = false;
     this.root.add(this.sparkLines);
 
-    // 3. 500 Sparkling Micro-Splinters (tiny jagged triangular shards)
+    // 3. 2200 Sparkling Tempered-Glass Micro-Splinters (tiny crystal-clear diamond shards)
     const splinterShape = new THREE.Shape();
-    splinterShape.moveTo(-0.08, -0.05);
-    splinterShape.lineTo(0.11, -0.02);
-    splinterShape.lineTo(0.02, 0.09);
+    splinterShape.moveTo(-0.045, -0.03);
+    splinterShape.lineTo(0.06, -0.015);
+    splinterShape.lineTo(0.01, 0.055);
     splinterShape.closePath();
-    const splinterGeo = new THREE.ExtrudeGeometry(splinterShape, { depth: 0.015, bevelEnabled: false });
+    const splinterGeo = new THREE.ExtrudeGeometry(splinterShape, { depth: 0.012, bevelEnabled: false });
     const splinterMat = new THREE.MeshPhysicalMaterial({
-      color: '#c2dff0',
-      roughness: 0.05,
-      metalness: 0.25,
+      color: '#e6f4ff',
+      roughness: 0.02,
+      metalness: 0.15,
+      transmission: 0.72,
+      ior: 1.52,
       clearcoat: 1.0,
-      envMapIntensity: 2.5,
+      envMapIntensity: 4.0,
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.65,
     });
     this.splinterMesh = new THREE.InstancedMesh(splinterGeo, splinterMat, this.splinterCount);
     this.splinterMesh.frustumCulled = false;
@@ -433,8 +435,8 @@ export class VfxManager {
       );
       sp.rot.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
       sp.angVel.set((Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20);
-      const sc = 0.65 + Math.random() * 2.4;
-      sp.scale.set(sc, sc * (0.6 + Math.random() * 0.8), 1);
+      const sc = 0.55 + Math.random() * 1.9;
+      sp.scale.set(sc, sc * (0.55 + Math.random() * 0.85), 1);
       if (++emitted >= count) break;
     }
   }
