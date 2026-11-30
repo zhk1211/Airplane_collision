@@ -277,9 +277,9 @@ export function buildAircraft(): AircraftBuildResult {
   windshield.position.set(9.55, fuselageY + 1.4, 0);
   intactNoseGroup.add(windshield);
 
-  // 3D Cockpit Interior (mounted cleanly at x=10.85 ahead of opaque brow so Cockpit POV has 100% clear view!)
+  // 3D Cockpit Interior (mounted at y = fuselageY + 2.05 = 5.30, cleanly ABOVE nose cone top 4.89!)
   const cockpitInterior = new THREE.Group();
-  cockpitInterior.position.set(10.85, fuselageY + 1.38, 0);
+  cockpitInterior.position.set(11.05, fuselageY + 2.05, 0);
   const dashMat = new THREE.MeshStandardMaterial({ color: '#141921', roughness: 0.75, metalness: 0.25 });
   const gaugeMat = new THREE.MeshBasicMaterial({ color: '#ff9b38' });
   const cyanGaugeMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
