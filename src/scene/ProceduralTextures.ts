@@ -117,13 +117,13 @@ export function createAircraftTextures(): PBRTextureSet {
     }
   }
 
-  // Registration & airline lettering (homage to Tenet 747 LN-WTJK)
-  ctxMap.fillStyle = '#1b2b44';
-  ctxMap.font = 'bold 26px sans-serif';
-  ctxMap.fillText('NORDIC AIR CARGO', 210, H * 0.34);
-  ctxMap.font = 'bold 20px monospace';
-  ctxMap.fillStyle = '#24344c';
-  ctxMap.fillText('LN-WTJK', 740, H * 0.34);
+  // Registration & airline lettering (authentic Tenet NORSKFREIGHT / LN-WTJK livery)
+  ctxMap.fillStyle = '#182230';
+  ctxMap.font = '900 34px -apple-system, BlinkMacSystemFont, sans-serif';
+  ctxMap.fillText('NORSKFREIGHT', 195, H * 0.34);
+  ctxMap.font = 'bold 22px monospace';
+  ctxMap.fillStyle = '#202c3d';
+  ctxMap.fillText('LN-WTJK', 745, H * 0.34);
 
   const map = new THREE.CanvasTexture(cMap);
   map.colorSpace = THREE.SRGBColorSpace;

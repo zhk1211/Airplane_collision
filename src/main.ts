@@ -5,7 +5,8 @@ import { CustomRigidBodyEngine } from './physics/CustomRigidBodyEngine';
 import { CameraDirector, CameraPreset } from './camera/CameraDirector';
 import { SoundEngine } from './vfx/SoundEngine';
 import { PostProcessingPipeline } from './vfx/PostProcessing';
-import { HangarCrashScene, TOTAL_FRAMES, FPS } from './scenes/HangarCrashScene';
+import { exportOfflineSmoothMP4 } from './vfx/OfflineVideoExporter';
+import { HangarCrashScene, TOTAL_FRAMES, TOTAL_DURATION, FPS } from './scenes/HangarCrashScene';
 import { SandboxScene } from './scenes/SandboxScene';
 
 type ActiveSceneMode = 'hangar' | 'sandbox';
@@ -115,9 +116,9 @@ async function bootstrap() {
 
     if (mode === 'hangar') {
       hangarScene.setPhysicsEngine(currentEngine);
-      cameraDirector.setPreset('tenet', true);
+      cameraDirector.setPreset('director', true);
       document.querySelectorAll('.cam-btn').forEach((b) => {
-        b.classList.toggle('active', b.getAttribute('data-cam') === 'tenet');
+        b.classList.toggle('active', b.getAttribute('data-cam') === 'director');
       });
       isPlaying = true;
       updatePlayButton();
@@ -223,109 +224,81 @@ async function bootstrap() {
     link.click();
   });
 
-  // One-Click HD Video Export (full 7s crash sequence + synced Web Audio)
-  let activeRecorder: MediaRecorder | null = null;
+  // True Offline Frame-Accurate 30 FPS Cinema MP4 Exporter (WebCodecs + mp4-muxer, ZERO stutter!)
   let isRecordingVideo = false;
-  let recEndTimer = 0;
-  let wasCinemaBeforeRec = false;
 
-  const stopVideoExport = () => {
-    if (!isRecordingVideo) return;
-    isRecordingVideo = false;
-    recEndTimer = 0;
-    recIndicator.classList.add('hidden');
-    btnRecord.textContent = '🎥 Export Video';
-    btnRecord.classList.remove('active');
-    if (!wasCinemaBeforeRec) {
-      document.body.classList.remove('cinema-mode');
-    }
-    if (activeRecorder && activeRecorder.state !== 'inactive') {
-      activeRecorder.stop();
-    }
-    activeRecorder = null;
-  };
-
-  const startVideoExport = () => {
-    if (isRecordingVideo) {
-      stopVideoExport();
-      return;
-    }
-    if (typeof MediaRecorder === 'undefined') {
-      alert('Your browser does not support MediaRecorder video export.');
-      return;
-    }
+  const startVideoExport = async () => {
+    if (isRecordingVideo) return;
 
     if (mode !== 'hangar') {
       switchMode('hangar');
     }
 
-    // Reset to frame 0 at 1x speed in clean Cinema Mode
-    timeScale = 1.0;
-    document.querySelectorAll('.speed-btn').forEach((b) => {
-      b.classList.toggle('active', b.getAttribute('data-speed') === '1');
-    });
-    wasCinemaBeforeRec = document.body.classList.contains('cinema-mode');
+    const wasCinemaBeforeRec = document.body.classList.contains('cinema-mode');
     document.body.classList.add('cinema-mode');
-
-    // Capture WebGL canvas + synthesized audio track
-    const canvasStream = renderer.domElement.captureStream(30);
-    const tracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()];
-    const audioStream = sound.getRecordingAudioStream();
-    if (audioStream) {
-      btnAudio.textContent = '🔊 Audio On';
-      btnAudio.classList.add('active');
-      tracks.push(...audioStream.getAudioTracks());
-    }
-    const combinedStream = new MediaStream(tracks);
-
-    const mimeCandidates = [
-      'video/mp4;codecs=avc1,mp4a.40.2',
-      'video/mp4',
-      'video/webm;codecs=vp9,opus',
-      'video/webm;codecs=vp8,opus',
-      'video/webm',
-    ];
-    const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
-    const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
-
-    const chunks: BlobPart[] = [];
-    const recorder = new MediaRecorder(combinedStream, {
-      ...(mimeType ? { mimeType } : {}),
-      videoBitsPerSecond: 14_000_000,
-    });
-
-    recorder.ondataavailable = (ev) => {
-      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-    };
-    recorder.onstop = () => {
-      const blob = new Blob(chunks, { type: mimeType || `video/${ext}` });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `oslo_freeport_hangar_crash.${ext}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    };
-
-    hangarScene.resetSimulation();
-    isPlaying = true;
-    updatePlayButton();
-    accumulator = 0;
-
     isRecordingVideo = true;
-    recEndTimer = 0;
-    activeRecorder = recorder;
+    isPlaying = false;
+    updatePlayButton();
+
+    const exportFps = 30;
+    const exportTotalFrames = Math.round(TOTAL_DURATION * exportFps); // 225 exact frames = 7.50s @ 30fps!
+
     recIndicator.classList.remove('hidden');
-    recText.textContent = `REC · 000 / ${TOTAL_FRAMES}`;
-    btnRecord.textContent = '⏹ Stop Rec';
+    recText.textContent = `RENDERING OFFLINE MP4 · 000 / ${exportTotalFrames}`;
+    btnRecord.textContent = '⏳ Rendering...';
     btnRecord.classList.add('active');
 
-    recorder.start(200);
+    hangarScene.resetSimulation();
+    // Reset camera director cut state cleanly
+    cameraDirector.setPreset(cameraDirector.preset, true);
+
+    try {
+      await exportOfflineSmoothMP4({
+        canvas: renderer.domElement,
+        fps: exportFps,
+        totalFrames: exportTotalFrames,
+        filename: 'oslo_freeport_hangar_crash.mp4',
+        onRenderFrame: (frameIdx, dt) => {
+          if (frameIdx > 0) {
+            hangarScene.stepSimulation(dt, true);
+          }
+          const pose = hangarScene.getAircraftPose();
+          cameraDirector.update(dt, hangarScene.simTime, pose.pos, pose.quat);
+          postFX.render(
+            renderer,
+            hangarScene.scene,
+            cameraDirector.camera,
+            hangarScene.simTime,
+            cameraDirector.getShakeAmount()
+          );
+          statFrame.textContent = `${String(hangarScene.currentFrame).padStart(3, '0')} / ${TOTAL_FRAMES}`;
+          statTime.textContent = `${hangarScene.simTime.toFixed(2)} s`;
+          slider.value = String(hangarScene.currentFrame);
+        },
+        onProgress: (done, total) => {
+          const pct = Math.round((done / total) * 100);
+          recText.textContent = `RENDERING OFFLINE MP4 · ${String(done).padStart(3, '0')} / ${total} (${pct}%)`;
+        },
+      });
+    } catch (err) {
+      console.error('Offline MP4 export failed:', err);
+      alert('Offline MP4 export failed: ' + String(err));
+    } finally {
+      isRecordingVideo = false;
+      recIndicator.classList.add('hidden');
+      btnRecord.textContent = '🎥 Export Video';
+      btnRecord.classList.remove('active');
+      if (!wasCinemaBeforeRec) {
+        document.body.classList.remove('cinema-mode');
+      }
+      isPlaying = true;
+      updatePlayButton();
+    }
   };
 
-  btnRecord.addEventListener('click', startVideoExport);
+  btnRecord.addEventListener('click', () => {
+    void startVideoExport();
+  });
 
   // VFX Toggles
   (document.getElementById('fx-fire') as HTMLInputElement).addEventListener('change', (e) => {
@@ -385,8 +358,8 @@ async function bootstrap() {
       toggleCinema();
     } else if (e.key === '.') {
       if (mode === 'hangar') btnStep.click();
-    } else if (e.key >= '1' && e.key <= '5' && mode === 'hangar') {
-      const map: CameraPreset[] = ['tenet', 'impact', 'interior', 'aerial', 'orbit'];
+    } else if (e.key >= '1' && e.key <= '6' && mode === 'hangar') {
+      const map: CameraPreset[] = ['director', 'tenet', 'cockpit', 'wing', 'interior', 'orbit'];
       const p = map[Number(e.key) - 1];
       cameraDirector.setPreset(p);
       document.querySelectorAll('.cam-btn').forEach((b) => {
@@ -425,9 +398,10 @@ async function bootstrap() {
 
     if (mode === 'hangar') {
       if (isRecordingVideo) {
-        // Offline HQ deterministic frame stepping (exact 1/30s per rendered frame, zero dropped frames!)
-        hangarScene.stepSimulation(1 / 30);
-      } else if (isPlaying) {
+        // Offline WebCodecs exporter drives simulation & rendering directly!
+        return;
+      }
+      if (isPlaying) {
         accumulator += rawDt * timeScale;
         let substeps = 0;
         while (accumulator >= fixedDt && substeps < 4) {
@@ -444,7 +418,8 @@ async function bootstrap() {
         );
       }
 
-      cameraDirector.update(rawDt, hangarScene.simTime);
+      const pose = hangarScene.getAircraftPose();
+      cameraDirector.update(rawDt, hangarScene.simTime, pose.pos, pose.quat);
       postFX.render(
         renderer,
         hangarScene.scene,
@@ -458,17 +433,6 @@ async function bootstrap() {
       statTime.textContent = `${hangarScene.simTime.toFixed(2)} s`;
       statBodies.textContent = String(currentEngine.getActiveDynamicCount());
       slider.value = String(hangarScene.currentFrame);
-
-      // Update live video recording progress & auto-stop after aftermath hold
-      if (isRecordingVideo) {
-        recText.textContent = `REC · ${String(hangarScene.currentFrame).padStart(3, '0')} / ${TOTAL_FRAMES}`;
-        if (hangarScene.currentFrame >= TOTAL_FRAMES) {
-          recEndTimer += rawDt;
-          if (recEndTimer >= 0.45) {
-            stopVideoExport();
-          }
-        }
-      }
     } else {
       sandboxScene.step(fixedDt);
       cameraDirector.update(rawDt, now * 0.001);

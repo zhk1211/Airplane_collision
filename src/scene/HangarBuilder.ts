@@ -30,6 +30,8 @@ export interface HangarBuildResult {
     halfExtents: [number, number, number];
   }>;
   impactPoint: THREE.Vector3;
+  /** Real-time ductile plastic steel bending & buckling for the breached hangar girders */
+  applySteelBending: (bendProgress: number) => void;
 }
 
 /**
@@ -414,37 +416,42 @@ export function buildHangarComplex(): HangarBuildResult {
     }
   }
 
-  // Vertical Steel Mullions & Horizontal Transoms (detachable in the impact zone!)
+  // Vertical Steel Mullions:
+  // In the impact zone (c = 3..6), build HIGH-SUBDIVISION DUCTILE BENDING STEEL I-BEAMS
+  // that plastically bow, twist, and fold inward under the 400-ton 747 impact (instead of snapping like brittle sticks!)
+  const bendingBeams: Array<{
+    mesh: THREE.Mesh;
+    restPos: Float32Array;
+    colX: number;
+    bendDirX: number;
+  }> = [];
+
   for (let c = 0; c <= cols; c++) {
     const mx = startX + c * bayW;
     const inZone = c >= 3 && c <= 6;
     if (!inZone) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, atriumH, 0.28), darkSteelMat);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, atriumH, 0.3), darkSteelMat);
       post.position.set(mx, atriumH * 0.5, facadeZ);
       post.castShadow = true;
       root.add(post);
     } else {
-      // Split vertical mullion into 3 detachable steel beam segments in impact zone + static top segment
-      for (let seg = 0; seg < 3; seg++) {
-        const segY = (seg + 0.5) * bayH;
-        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.18, bayH - 0.08, 0.26), darkSteelMat);
-        beam.position.set(mx, segY, facadeZ);
-        beam.castShadow = true;
-        shards.push({
-          id: `steel_v_${c}_${seg}`,
-          mesh: beam,
-          initialPosition: beam.position.clone(),
-          initialQuaternion: new THREE.Quaternion(),
-          halfExtents: [0.09, (bayH - 0.1) * 0.48, 0.13],
-          mass: 38,
-          kind: 'steel',
-          distFromImpact: Math.hypot(mx - impactPoint.x, segY - impactPoint.y),
-        });
-      }
-      // Top row mullion stays intact
-      const topPost = new THREE.Mesh(new THREE.BoxGeometry(0.18, bayH, 0.28), darkSteelMat);
-      topPost.position.set(mx, 3.5 * bayH, facadeZ);
-      root.add(topPost);
+      // Subdivided vertical steel girder (16 vertical segments) for smooth plastic bending & buckling!
+      const beamGeo = new THREE.BoxGeometry(0.22, atriumH, 0.3, 1, 18, 1);
+      const posAttr = beamGeo.attributes.position as THREE.BufferAttribute;
+      const restPos = new Float32Array(posAttr.array.length);
+      restPos.set(posAttr.array as Float32Array);
+
+      const beam = new THREE.Mesh(beamGeo, darkSteelMat);
+      beam.position.set(mx, atriumH * 0.5, facadeZ);
+      beam.castShadow = true;
+      root.add(beam);
+
+      bendingBeams.push({
+        mesh: beam,
+        restPos,
+        colX: mx,
+        bendDirX: mx >= impactPoint.x ? 1.0 : -1.0,
+      });
     }
   }
 
@@ -633,11 +640,49 @@ export function buildHangarComplex(): HangarBuildResult {
   }
   root.add(tug);
 
+  /**
+   * Plastically bends & folds the structural steel curtain-wall girders inward
+   * as the 400-ton 747 plows through the hangar breach.
+   */
+  const applySteelBending = (bendProgress: number) => {
+    const b = THREE.MathUtils.clamp(bendProgress, 0, 1);
+    for (const item of bendingBeams) {
+      const posAttr = item.mesh.geometry.attributes.position as THREE.BufferAttribute;
+      const distFactor = Math.max(0.25, 1.0 - Math.abs(item.colX - impactPoint.x) / 9.5);
+      const strength = b * distFactor;
+
+      for (let i = 0; i < posAttr.count; i++) {
+        const rx = item.restPos[i * 3];
+        const ry = item.restPos[i * 3 + 1]; // -atriumH/2 .. +atriumH/2
+        const rz = item.restPos[i * 3 + 2];
+
+        // World height 0..atriumH
+        const worldY = ry + atriumH * 0.5;
+        // Peak plastic bend occurs at fuselage impact height (y ≈ 3.6m), anchored at roof & floor!
+        const impactProfile = Math.exp(-Math.pow((worldY - 3.6) / 3.4, 2));
+        const roofAnchor = THREE.MathUtils.smoothstep(worldY, atriumH - 0.4, atriumH - 3.2);
+        const floorTear = THREE.MathUtils.smoothstep(worldY, 0.0, 0.8);
+        const fold = impactProfile * roofAnchor * (0.45 + 0.55 * floorTear);
+
+        // Push deep inward (-Z) and splay sideways around the fuselage!
+        const dz = -strength * fold * 4.8;
+        const dx = item.bendDirX * strength * fold * 2.25;
+        // Slight plastic kink/twist
+        const kink = Math.sin(worldY * 2.1) * strength * fold * 0.18;
+
+        posAttr.setXYZ(i, rx + dx + kink, ry, rz + dz);
+      }
+      posAttr.needsUpdate = true;
+      item.mesh.geometry.computeVertexNormals();
+    }
+  };
+
   return {
     root,
     shards,
     intactBayPanes,
     staticColliders,
     impactPoint,
+    applySteelBending,
   };
 }

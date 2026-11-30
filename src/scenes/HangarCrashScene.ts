@@ -10,9 +10,9 @@ import { VolumetricPyro } from '../vfx/VolumetricPyro';
 import { CameraDirector } from '../camera/CameraDirector';
 import { SoundEngine } from '../vfx/SoundEngine';
 
-export const TOTAL_FRAMES = 168;
+export const TOTAL_FRAMES = 180;
 export const FPS = 24;
-export const TOTAL_DURATION = TOTAL_FRAMES / FPS; // 7.0 seconds
+export const TOTAL_DURATION = TOTAL_FRAMES / FPS; // 7.5 seconds
 
 interface TrackedDebris {
   id: string;
@@ -47,7 +47,7 @@ export class HangarCrashScene {
   private readonly forwardDir = new THREE.Vector3(Math.cos(0.285), 0, -Math.sin(0.285)).normalize();
   private readonly startPos = new THREE.Vector3(-42.5, 0, -4.2);
   private readonly impactS = 33.4; // Distance along forwardDir when nose tip hits glass at z=-18
-  private readonly stopS = 41.8;   // Final resting distance inside the breached atrium
+  private readonly stopS = 44.8;   // 400-ton fuselage plows deep into the breached hangar atrium!
 
   // Simulation state
   public simTime = 0;
@@ -113,6 +113,13 @@ export class HangarCrashScene {
     this.scene.add(this.velLines);
 
     this.resetSimulation();
+  }
+
+  public getAircraftPose(): { pos: THREE.Vector3; quat: THREE.Quaternion } {
+    return {
+      pos: this.aircraft.root.position.clone(),
+      quat: this.aircraft.root.quaternion.clone(),
+    };
   }
 
   public setPhysicsEngine(engine: IPhysicsEngine): void {
@@ -191,6 +198,10 @@ export class HangarCrashScene {
     this.vfx.reset();
     this.oilSlick.reset();
     this.pyro.reset();
+
+    // Reset ductile plastic deformations to pristine rest shape!
+    this.aircraft.applyPlasticDeformation(0, 0);
+    this.hangar.applySteelBending(0);
 
     // Restore all seamless pristine intact glass panes (ZERO cracks before impact!)
     for (const bp of this.hangar.intactBayPanes) {
@@ -434,50 +445,66 @@ export class HangarCrashScene {
       }
     }
 
-    // 4. Trigger Nose Cone Fracture + 3D Raymarched Volumetric Pyro Explosion (frame 67)
+    // 4. Ductile Metal Impact, Plastic Crumpling & Bending Steel (f61..f110) + 3D Volumetric Pyro Ignition (f67)
+    if (this.currentFrame >= 61) {
+      // Progressive plastic deformation of 747 aluminum nose, port wing, and hangar steel I-beams!
+      const crushT = Math.min(1, (this.simTime - 61 / FPS) / 1.45);
+      const noseCrush = 1 - Math.pow(1 - crushT, 2.2);
+      const wingBend = Math.min(1, Math.max(0, (this.simTime - 65 / FPS) / 1.55));
+      const steelBend = Math.min(1, (this.simTime - 61 / FPS) / 1.25);
+
+      this.aircraft.applyPlasticDeformation(noseCrush, wingBend);
+      this.hangar.applySteelBending(steelBend);
+    }
+
     if (this.currentFrame >= 67 && !this.noseTriggered) {
       this.noseTriggered = true;
-      this.aircraft.intactNoseGroup.visible = false;
+      // KEEP intactNoseGroup VISIBLE so the ductile crumpled aluminum nose plows intact into the hangar!
+      // Only tear loose 6 large bent cowling/skin flaps (NOT brittle porcelain disintegration!)
       if (!silent) {
         this.cameraDirector.triggerShake(1.15);
         this.sound.playHeavyImpact();
       }
       const noseWorld = new THREE.Vector3(11.2, 3.2, 0).applyQuaternion(quat).add(pos);
-      this.vfx.emitSparkBurst(noseWorld, 260, this.forwardDir.clone().multiplyScalar(9));
-      this.vfx.emitSplinterBurst(noseWorld, 360, this.forwardDir.clone().multiplyScalar(8));
+      this.vfx.emitSparkBurst(noseWorld, 300, this.forwardDir.clone().multiplyScalar(9));
+      this.vfx.emitSplinterBurst(noseWorld, 420, this.forwardDir.clone().multiplyScalar(8));
 
+      let tornCount = 0;
       for (let i = 0; i < this.debris.length; i++) {
         const d = this.debris[i];
         if (d.kind === 'nose' && !d.released && d.radialDir) {
-          d.released = true;
-          d.mesh.visible = true;
-          const worldRad = d.radialDir.clone().applyQuaternion(quat);
-          const r = Math.sin(i * 19.3) * 0.5 + 0.5;
-          const linVel = this.forwardDir
-            .clone()
-            .multiplyScalar(speed * 0.72 + r * 3.2)
-            .addScaledVector(worldRad, 3.2 + r * 4.8);
-          linVel.y += 1.2 + r * 2.1;
+          if (i % 5 === 0 && tornCount < 6) {
+            tornCount++;
+            d.released = true;
+            d.mesh.visible = true;
+            const worldRad = d.radialDir.clone().applyQuaternion(quat);
+            const r = Math.sin(i * 19.3) * 0.5 + 0.5;
+            const linVel = this.forwardDir
+              .clone()
+              .multiplyScalar(speed * 0.65 + r * 2.5)
+              .addScaledVector(worldRad, 2.8 + r * 3.8);
+            linVel.y += 1.0 + r * 1.8;
 
-          const angVel = new THREE.Vector3(
-            (r - 0.5) * 9,
-            Math.cos(i * 11.1) * 9,
-            Math.sin(i * 7.7) * 9
-          );
-          this.engine.releaseBody(d.id, linVel, angVel);
+            const angVel = new THREE.Vector3(
+              (r - 0.5) * 6,
+              Math.cos(i * 11.1) * 6,
+              Math.sin(i * 7.7) * 6
+            );
+            this.engine.releaseBody(d.id, linVel, angVel);
+          }
         }
       }
     }
 
-    // 5. 3D Volumetric Pyro Evolution + Spreading Jet-Fuel Oil Slick + Engine Scrape Sparks (f67..f168)
+    // 5. 3D Volumetric Pyro Evolution + Spreading Oil Slick + Interior Sprinkler Mist (f67..f180)
     let dynamicFireLightLevel = 0;
     if (this.currentFrame >= 67) {
       this.pyroAge = Math.max(0.02, this.simTime - 67 / FPS);
       this.pyro.update(this.simTime, this.pyroAge, this.vfx.toggles.fire);
 
       // Dynamic firelight curve matching 3D pyro explosion peak -> sustained burning jet fuel
-      const burstPeak = Math.sin(Math.min(1, this.pyroAge / 0.45) * (Math.PI * 0.5));
-      const sustain = 0.65 + 0.65 * Math.exp(-Math.max(0, this.pyroAge - 0.6) * 0.48);
+      const burstPeak = Math.sin(Math.min(1, this.pyroAge / 0.42) * (Math.PI * 0.5));
+      const sustain = 0.68 + 0.68 * Math.exp(-Math.max(0, this.pyroAge - 0.6) * 0.42);
       dynamicFireLightLevel = this.vfx.toggles.fire ? burstPeak * sustain : 0;
 
       // Oil/jet-fuel pours out of ruptured forward hull & wing tank and spreads across wet tarmac
@@ -486,10 +513,20 @@ export class HangarCrashScene {
       const burnT = Math.max(0, Math.min(1, (this.simTime - 73 / FPS) / 2.2));
       this.oilBurn = this.vfx.toggles.fire ? burnT : 0;
 
-      // Engine scrape sparks on wet concrete
-      if (this.currentFrame <= 100 && Math.random() < 0.6) {
-        const scrapePt = new THREE.Vector3(4.5, 0.5, 4.8).applyQuaternion(quat).add(pos);
-        this.vfx.emitSparkBurst(scrapePt, 12);
+      // Continuous heavy metal-on-steel friction sparks as fuselage & wing plow through hangar!
+      if (this.currentFrame <= 118 && Math.random() < 0.72) {
+        const scrapePt = new THREE.Vector3(6.2, 1.8, -1.8).applyQuaternion(quat).add(pos);
+        this.vfx.emitSparkBurst(scrapePt, 14);
+      }
+
+      // Interior fire-suppression sprinkler mist billowing around the fuselage inside the atrium (Tenet_clip 00:17–00:21!)
+      if (this.currentFrame >= 115 && Math.random() < 0.45) {
+        const mistPt = new THREE.Vector3(
+          2.0 + (Math.random() - 0.5) * 9.0,
+          7.2,
+          -22.5 + (Math.random() - 0.5) * 5.0
+        );
+        this.vfx.emitSmokeBurst(mistPt, 1, 0.85);
       }
     }
 

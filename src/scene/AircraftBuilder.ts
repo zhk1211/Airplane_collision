@@ -18,6 +18,8 @@ export interface AircraftBuildResult {
   beacons: THREE.Mesh[];
   landingLightTargets: THREE.Object3D[];
   exposedBulkhead: THREE.Group;
+  /** Real-time ductile plastic metal deformation (0 = pristine, 1 = crumpled & buckled!) */
+  applyPlasticDeformation: (noseCrush: number, wingBend: number) => void;
 }
 
 /**
@@ -220,36 +222,45 @@ export function buildAircraft(): AircraftBuildResult {
   }
   root.add(exposedBulkhead);
 
-  // 4b. Sleek Smooth Intact 747 Nose Cone & Cockpit (visible f0..f66, swaps to fractured chunks at f67!)
+  // 4b. High-Subdivision Ductile Deformable 747 Nose Cone & Real 3D Cockpit Interior!
+  // Instead of shattering like brittle ceramic, real aircraft aluminum CRUMPLES, WRINKLES & BUCKLES plastically!
   const intactNoseGroup = new THREE.Group();
-  intactNoseGroup.name = 'IntactNose';
+  intactNoseGroup.name = 'DeformableNose';
 
-  // Sculpted 747 aerodynamic nose profile using LatheGeometry
-  const nosePts: THREE.Vector2[] = [
-    new THREE.Vector2(0.01, 5.65),
-    new THREE.Vector2(0.42, 5.45),
-    new THREE.Vector2(0.88, 4.95),
-    new THREE.Vector2(1.32, 4.15),
-    new THREE.Vector2(1.68, 3.05),
-    new THREE.Vector2(1.86, 1.65),
-    new THREE.Vector2(fuselageR, 0.0),
-  ];
-  const noseLatheGeo = new THREE.LatheGeometry(nosePts, 32);
+  // High-resolution nose profile (24 axial x 36 radial vertices) for realistic metal crumple wrinkles
+  const nosePts: THREE.Vector2[] = [];
+  const profileSteps = 22;
+  for (let i = 0; i <= profileSteps; i++) {
+    const t = i / profileSteps; // 0 = tip, 1 = fuselage join
+    const y = 5.65 * (1 - t);
+    const r = Math.max(0.02, fuselageR * Math.pow(Math.sin(t * Math.PI * 0.5), 0.72));
+    nosePts.push(new THREE.Vector2(r, y));
+  }
+  const noseLatheGeo = new THREE.LatheGeometry(nosePts, 36);
   noseLatheGeo.rotateZ(-Math.PI / 2);
-  const noseShell = new THREE.Mesh(noseLatheGeo, satinWhiteMat);
+  // Store pristine rest vertex positions for deterministic ductile plastic crumpling!
+  const nosePosAttr = noseLatheGeo.attributes.position as THREE.BufferAttribute;
+  const noseRestPositions = new Float32Array(nosePosAttr.array.length);
+  noseRestPositions.set(nosePosAttr.array as Float32Array);
+
+  const deformableNoseMat = new THREE.MeshStandardMaterial({
+    color: '#d4dce6',
+    roughness: 0.34,
+    metalness: 0.42,
+  });
+  const noseShell = new THREE.Mesh(noseLatheGeo, deformableNoseMat);
   noseShell.position.set(9.18, fuselageY - 0.06, 0);
-  noseShell.scale.set(1, 0.98, 1);
   noseShell.castShadow = true;
   noseShell.receiveShadow = true;
   intactNoseGroup.add(noseShell);
 
-  // Dark weather radar radome tip cap
+  // Deformable dark weather radar radome tip cap
   const radomeCap = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 14), darkMetalMat);
   radomeCap.scale.set(1.35, 0.9, 0.9);
   radomeCap.position.set(14.35, fuselageY - 0.08, 0);
   intactNoseGroup.add(radomeCap);
 
-  // Iconic 747 upper-deck wrap-around cockpit brow & windshield (blended seamlessly into hump)
+  // Iconic 747 upper-deck wrap-around cockpit brow & windshield
   const cockpitBrow = new THREE.Mesh(new THREE.SphereGeometry(1.16, 24, 16), satinWhiteMat);
   cockpitBrow.scale.set(1.65, 0.82, 0.96);
   cockpitBrow.position.set(8.85, fuselageY + 1.22, 0);
@@ -264,6 +275,44 @@ export function buildAircraft(): AircraftBuildResult {
   windshield.position.set(9.55, fuselageY + 1.4, 0);
   intactNoseGroup.add(windshield);
 
+  // 3D Cockpit Interior (glareshield, backlit instrument console & windshield center pillar for Shot 3 Cockpit POV!)
+  const cockpitInterior = new THREE.Group();
+  cockpitInterior.position.set(9.1, fuselageY + 1.15, 0);
+  const dashMat = new THREE.MeshStandardMaterial({ color: '#141921', roughness: 0.75, metalness: 0.25 });
+  const gaugeMat = new THREE.MeshBasicMaterial({ color: '#ff9b38' });
+  const cyanGaugeMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
+
+  const glareshield = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.14, 1.95), dashMat);
+  glareshield.position.set(0.55, 0.08, 0);
+  cockpitInterior.add(glareshield);
+
+  const consolePanel = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.35, 1.85), dashMat);
+  consolePanel.position.set(0.45, -0.14, 0);
+  consolePanel.rotation.z = 0.28;
+  cockpitInterior.add(consolePanel);
+
+  // Glowing cockpit flight displays & warning annunciators
+  for (let i = -3; i <= 3; i++) {
+    const scr = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.16, 0.12),
+      i === 0 ? gaugeMat : cyanGaugeMat
+    );
+    scr.rotation.y = -Math.PI / 2;
+    scr.position.set(0.14, -0.05, i * 0.24);
+    cockpitInterior.add(scr);
+  }
+
+  // Windshield center mullion & overhead brow frame (classic Tenet cockpit POV framing!)
+  const centerPillar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.07), dashMat);
+  centerPillar.position.set(0.92, 0.42, 0);
+  centerPillar.rotation.z = 0.35;
+  cockpitInterior.add(centerPillar);
+
+  const overheadPanel = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 1.85), dashMat);
+  overheadPanel.position.set(0.32, 0.78, 0);
+  cockpitInterior.add(overheadPanel);
+
+  root.add(cockpitInterior);
   root.add(intactNoseGroup);
 
   // 5. Pre-Fractured Nose Cone & Forward Cockpit Assembly (x = +9.2 to +14.8)
@@ -416,11 +465,11 @@ export function buildAircraft(): AircraftBuildResult {
     wingMesh.receiveShadow = true;
     wingGroup.add(wingMesh);
 
-    // Winglet at tip
-    const winglet = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.65, 0.14), navyTailMat);
-    winglet.position.set(-7.6, fuselageY + 0.95, side * 17.85);
-    winglet.rotation.x = side * 0.22;
-    winglet.rotation.z = 0.25;
+    // Sleek swept 747-400 blended winglet
+    const winglet = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.35, 0.1), navyTailMat);
+    winglet.position.set(-7.8, fuselageY + 0.75, side * 17.85);
+    winglet.rotation.x = side * 0.28;
+    winglet.rotation.z = 0.42;
     winglet.castShadow = true;
     wingGroup.add(winglet);
 
@@ -444,8 +493,10 @@ export function buildAircraft(): AircraftBuildResult {
 
     return wingGroup;
   };
-  root.add(buildWing(1));
-  root.add(buildWing(-1));
+  const starboardWing = buildWing(1);
+  const portWing = buildWing(-1);
+  root.add(starboardWing);
+  root.add(portWing);
 
   // 7. Four Underwing Turbofan Engines with Spinning Fan Blades
   const fanRotors: THREE.Object3D[] = [];
@@ -672,6 +723,58 @@ export function buildAircraft(): AircraftBuildResult {
     root.add(cone);
   }
 
+  /**
+   * Real-time ductile plastic metal deformation:
+   * - Nose cone compresses, wrinkles, and buckles inward with metallic folds & scorching
+   * - Port wing bends backward slightly under colossal hangar-wall shear load!
+   */
+  const applyPlasticDeformation = (noseCrush: number, wingBend: number) => {
+    const c = THREE.MathUtils.clamp(noseCrush, 0, 1);
+    const wb = THREE.MathUtils.clamp(wingBend, 0, 1);
+
+    // 1. Plastic axial compression + radial buckling wrinkles on the nose aluminum skin
+    for (let i = 0; i < nosePosAttr.count; i++) {
+      const rx = noseRestPositions[i * 3];
+      const ry = noseRestPositions[i * 3 + 1];
+      const rz = noseRestPositions[i * 3 + 2];
+
+      // Only crumple forward portion (rx > 0.8) progressively from nose tip backward
+      const tipFactor = THREE.MathUtils.smoothstep(rx, 0.8, 5.65);
+      const ang = Math.atan2(rz, ry);
+
+      // Accordion-style metallic buckling waves + asymmetric denting
+      const buckle =
+        Math.sin(rx * 4.8 + ang * 2.0) * 0.16 +
+        Math.cos(ang * 5.0 - rx * 3.1) * 0.11;
+
+      // Compress X inward (crushing the nose ~1.65m flat into the steel trusses!)
+      const nx = rx - c * tipFactor * 1.65 + c * tipFactor * buckle * 0.35;
+      // Flare & wrinkle radially outward where metal folds
+      const radialFlare = 1.0 + c * tipFactor * (0.14 + buckle * 0.55);
+      const ny = ry * radialFlare - c * tipFactor * 0.24;
+      const nz = rz * radialFlare;
+
+      nosePosAttr.setXYZ(i, nx, ny, nz);
+    }
+    nosePosAttr.needsUpdate = true;
+    noseLatheGeo.computeVertexNormals();
+
+    // Crush radome cap backward & flatten it into the nose cone
+    radomeCap.position.set(14.35 - c * 1.78, fuselageY - 0.08 - c * 0.22, c * 0.12);
+    radomeCap.scale.set(1.35 * (1 - c * 0.58), 0.9 * (1 + c * 0.22), 0.9 * (1 + c * 0.22));
+
+    // Darken/scorch crumpled nose aluminum slightly as it burns
+    deformableNoseMat.color.setRGB(
+      0.83 - c * 0.36,
+      0.86 - c * 0.42,
+      0.90 - c * 0.48
+    );
+
+    // 2. Port wing & inboard nacelle bend/twist plastically as they shear through the hangar wall!
+    portWing.rotation.y = wb * 0.095;
+    portWing.rotation.z = -wb * 0.045;
+  };
+
   return {
     root,
     intactNoseGroup,
@@ -680,5 +783,6 @@ export function buildAircraft(): AircraftBuildResult {
     beacons,
     landingLightTargets,
     exposedBulkhead,
+    applyPlasticDeformation,
   };
 }
