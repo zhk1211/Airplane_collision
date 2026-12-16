@@ -56,8 +56,10 @@ export interface HangarBuildResult {
     halfExtents: [number, number, number];
   }>;
   impactPoint: THREE.Vector3;
+  collapsibleRoofGroup: THREE.Group;
   bendColumn: (col: ShearableSteelColumn, bendAmount: number, contactY: number) => void;
   resetColumns: () => void;
+  resetRoof: () => void;
 }
 
 /**
@@ -243,18 +245,40 @@ export function buildHangarComplex(): HangarBuildResult {
     root.add(aftSideWall);
   }
 
-  // Heavy Cantilevered Roof Fascia & Signage
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(atriumW + 3.0, 1.5, atriumD + 3.5), darkSteelMat);
-  roof.position.set(0, atriumH + 0.75, facadeZ - atriumD * 0.5 + 1.0);
-  roof.castShadow = true;
-  root.add(roof);
+  // Heavy Cantilevered Roof Fascia & Signage (split front center span for progressive collapse!)
+  const roofPivotZ = -26.5;
+  const roofPivotY = atriumH + 0.75;
+  const collapsibleRoofGroup = new THREE.Group();
+  collapsibleRoofGroup.name = 'CollapsibleFrontRoof';
+  collapsibleRoofGroup.position.set(0, roofPivotY, roofPivotZ);
+  root.add(collapsibleRoofGroup);
+
+  // Rear fixed roof (z = -66.75 .. -27.5)
+  const rearRoof = new THREE.Mesh(new THREE.BoxGeometry(atriumW + 3.0, 1.5, atriumD - 6.75), darkSteelMat);
+  rearRoof.position.set(0, roofPivotY, -47.125);
+  rearRoof.castShadow = true;
+  root.add(rearRoof);
+
+  // Outer left & right fixed front roof wings (|x| = 9.0 .. 21.5, z = -27.5 .. -17.25)
+  for (const side of [-1, 1] as const) {
+    const wingRoof = new THREE.Mesh(new THREE.BoxGeometry(12.5, 1.5, 10.25), darkSteelMat);
+    wingRoof.position.set(side * 15.25, roofPivotY, -22.375);
+    wingRoof.castShadow = true;
+    root.add(wingRoof);
+  }
+
+  // Collapsible central front roof slab & fascia (x = -9 .. +9, z = -27.5 .. -17.25)
+  const centerFrontRoof = new THREE.Mesh(new THREE.BoxGeometry(18.0, 1.5, 10.25), darkSteelMat);
+  centerFrontRoof.position.set(0, 0, -22.375 - roofPivotZ);
+  centerFrontRoof.castShadow = true;
+  collapsibleRoofGroup.add(centerFrontRoof);
 
   const signMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(18.5, 2.4),
     new THREE.MeshBasicMaterial({ map: signTex })
   );
-  signMesh.position.set(0, atriumH + 0.75, facadeZ + 2.82);
-  root.add(signMesh);
+  signMesh.position.set(0, 0, facadeZ + 2.82 - roofPivotZ);
+  collapsibleRoofGroup.add(signMesh);
 
   // Interior Mezzanine, Columns, Roof Trusses, Pendant Lamps & ULD Cargo Containers
   const mezz = new THREE.Mesh(new THREE.BoxGeometry(atriumW - 2.0, 0.45, 8.5), darkSteelMat);
@@ -274,16 +298,29 @@ export function buildHangarComplex(): HangarBuildResult {
   }
 
   for (let bz = facadeZ - 5.5; bz > atriumBackZ + 3; bz -= 7.5) {
-    const truss = new THREE.Mesh(new THREE.BoxGeometry(atriumW - 1.5, 0.75, 0.45), darkSteelMat);
-    truss.position.set(0, atriumH - 1.1, bz);
-    root.add(truss);
+    const isFrontTruss = bz >= -26.0;
+    const truss = new THREE.Mesh(new THREE.BoxGeometry(isFrontTruss ? 18.0 : atriumW - 1.5, 0.75, 0.45), darkSteelMat);
+    if (isFrontTruss) {
+      truss.position.set(0, atriumH - 1.1 - roofPivotY, bz - roofPivotZ);
+      collapsibleRoofGroup.add(truss);
+    } else {
+      truss.position.set(0, atriumH - 1.1, bz);
+      root.add(truss);
+    }
     for (const lx of [-12.0, -4.0, 4.0, 12.0]) {
       const dome = new THREE.Mesh(new THREE.ConeGeometry(0.65, 0.55, 12), darkSteelMat);
-      dome.position.set(lx, atriumH - 2.0, bz);
-      root.add(dome);
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), warmLampMat);
-      bulb.position.set(lx, atriumH - 2.35, bz);
-      root.add(bulb);
+      if (isFrontTruss && Math.abs(lx) <= 8.0) {
+        dome.position.set(lx, atriumH - 2.0 - roofPivotY, bz - roofPivotZ);
+        bulb.position.set(lx, atriumH - 2.35 - roofPivotY, bz - roofPivotZ);
+        collapsibleRoofGroup.add(dome);
+        collapsibleRoofGroup.add(bulb);
+      } else {
+        dome.position.set(lx, atriumH - 2.0, bz);
+        bulb.position.set(lx, atriumH - 2.35, bz);
+        root.add(dome);
+        root.add(bulb);
+      }
     }
   }
 
@@ -315,14 +352,29 @@ export function buildHangarComplex(): HangarBuildResult {
       const bx = startX + (c + 0.5) * bayW;
       const by = (r + 0.5) * bayH;
 
-      // Top row (r === 4, y = 16.4..20.5m) stays intact framing the breach; rows 0..3 shatter on contact!
+      // Top row (r === 4, y = 16.4..20.5m) frames the breach; central 4 bays attach to collapsibleRoofGroup!
       if (r === 4) {
+        const bayKey = `bay_${c}_${r}`;
+        const bayCenter = new THREE.Vector3(bx, by, facadeZ);
+        const bayDist = Math.hypot(bx - impactPoint.x, (by - impactPoint.y) * 1.1);
         const pane = new THREE.Mesh(
           new THREE.BoxGeometry(bayW - 0.18, bayH - 0.18, 0.06),
           intactGlassMat
         );
-        pane.position.set(bx, by, facadeZ);
-        root.add(pane);
+        if (c >= 3 && c <= 6) {
+          pane.position.set(bx, by - roofPivotY, facadeZ - roofPivotZ);
+          collapsibleRoofGroup.add(pane);
+        } else {
+          pane.position.set(bx, by, facadeZ);
+          root.add(pane);
+        }
+        intactBayPanes.push({
+          bayKey,
+          mesh: pane,
+          center: bayCenter,
+          halfExtents: new THREE.Vector3(bayW * 0.5, bayH * 0.5, 0.45),
+          distFromImpact: bayDist,
+        });
         continue;
       }
 
@@ -446,7 +498,12 @@ export function buildHangarComplex(): HangarBuildResult {
       const transom = new THREE.Mesh(new THREE.BoxGeometry(bayW - 0.1, 0.24, 0.34), darkSteelMat);
       transom.position.set(mx, my, facadeZ);
       if (r >= 4) {
-        root.add(transom);
+        if (c >= 3 && c <= 6) {
+          transom.position.set(mx, my - roofPivotY, facadeZ - roofPivotZ);
+          collapsibleRoofGroup.add(transom);
+        } else {
+          root.add(transom);
+        }
       } else {
         shards.push({
           id: `steel_h_${c}_${r}`,
@@ -638,6 +695,11 @@ export function buildHangarComplex(): HangarBuildResult {
     }
   };
 
+  const resetRoof = () => {
+    collapsibleRoofGroup.position.set(0, roofPivotY, roofPivotZ);
+    collapsibleRoofGroup.rotation.set(0, 0, 0);
+  };
+
   return {
     root,
     shards,
@@ -645,7 +707,9 @@ export function buildHangarComplex(): HangarBuildResult {
     steelColumns,
     staticColliders,
     impactPoint,
+    collapsibleRoofGroup,
     bendColumn,
     resetColumns,
+    resetRoof,
   };
 }

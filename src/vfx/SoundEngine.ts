@@ -56,7 +56,7 @@ export class SoundEngine {
     rainFilter.frequency.value = 2400;
     rainFilter.Q.value = 0.6;
     this.rainGain = this.ctx.createGain();
-    this.rainGain.gain.value = 0.08;
+    this.rainGain.gain.value = 0.0;
     rainSrc.connect(rainFilter).connect(this.rainGain).connect(this.masterGain);
     rainSrc.start();
 

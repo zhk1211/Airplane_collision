@@ -45,6 +45,8 @@ async function bootstrap() {
   const sound = new SoundEngine();
 
   const hangarScene = new HangarCrashScene(renderer, currentEngine, cameraDirector, sound);
+  const phase2GlassPromise = hangarScene.initPhase2Glass();
+  const phase2CollapsePromise = hangarScene.initPhase2Collapse();
   const sandboxScene = new SandboxScene(customEngine);
 
   const postFX = new PostProcessingPipeline(
@@ -130,7 +132,47 @@ async function bootstrap() {
   };
 
   // Expose debug helper on window for automated screenshot verification & scripting
+  let isRecordingVideo = false;
+
   (window as unknown as Record<string, unknown>).__DEMO__ = {
+    waitReady: async () => {
+      await Promise.all([phase2GlassPromise, phase2CollapsePromise]);
+      return {
+        glass: hangarScene.phase2GlassLoaded,
+        collapse: hangarScene.phase2CollapseLoaded,
+      };
+    },
+    prepareOfflineRender: (width = 1280, height = 720) => {
+      if (mode !== 'hangar') {
+        switchMode('hangar');
+      }
+      isRecordingVideo = true;
+      isPlaying = false;
+      updatePlayButton();
+      document.body.classList.add('cinema-mode');
+      renderer.setPixelRatio(1);
+      renderer.setSize(width, height, false);
+      cameraDirector.resize(width / height);
+      postFX.resize(width, height);
+      hangarScene.resetSimulation();
+      cameraDirector.setPreset('director', true);
+    },
+    renderOfflineFrame: (frameIdx: number, fps = 30) => {
+      const dt = 1 / fps;
+      if (frameIdx > 0) {
+        hangarScene.stepSimulation(dt, true);
+      }
+      const pose = hangarScene.getAircraftPose();
+      cameraDirector.update(dt, hangarScene.simTime, pose.pos, pose.quat);
+      postFX.render(
+        renderer,
+        hangarScene.scene,
+        cameraDirector.camera,
+        hangarScene.simTime,
+        cameraDirector.getShakeAmount()
+      );
+      return hangarScene.simTime;
+    },
     seekFrame: (f: number) => {
       isPlaying = false;
       updatePlayButton();
@@ -225,8 +267,6 @@ async function bootstrap() {
   });
 
   // True Offline Frame-Accurate 30 FPS Cinema MP4 Exporter (WebCodecs + mp4-muxer, ZERO stutter!)
-  let isRecordingVideo = false;
-
   const startVideoExport = async () => {
     if (isRecordingVideo) return;
 
@@ -325,9 +365,12 @@ async function bootstrap() {
   (document.getElementById('fx-smoke') as HTMLInputElement).addEventListener('change', (e) => {
     hangarScene.vfx.toggles.smoke = (e.target as HTMLInputElement).checked;
   });
-  (document.getElementById('fx-rain') as HTMLInputElement).addEventListener('change', (e) => {
-    hangarScene.vfx.toggles.rain = (e.target as HTMLInputElement).checked;
-  });
+  const fxRainEl = document.getElementById('fx-rain') as HTMLInputElement | null;
+  if (fxRainEl) {
+    fxRainEl.addEventListener('change', (e) => {
+      hangarScene.vfx.toggles.rain = (e.target as HTMLInputElement).checked;
+    });
+  }
   (document.getElementById('fx-shake') as HTMLInputElement).addEventListener('change', (e) => {
     cameraDirector.shakeEnabled = (e.target as HTMLInputElement).checked;
   });

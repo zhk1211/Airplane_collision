@@ -4,3 +4,10 @@ dist/
 *.log
 *.webm
 *.mp4
+.venv/
+__pycache__/
+*.pyc
+phase2_mpm/outputs/
+renders/
+public/phase2_glass_replay.json
+public/phase2_collapse_replay.json

@@ -10,6 +10,8 @@ import { OilSlick } from '../vfx/OilSlick';
 import { VolumetricPyro } from '../vfx/VolumetricPyro';
 import { CameraDirector } from '../camera/CameraDirector';
 import { SoundEngine } from '../vfx/SoundEngine';
+import { loadPhase2GlassReplay, Phase2GlassReplay } from '../physics/Phase2GlassReplay';
+import { loadPhase2CollapseReplay, Phase2CollapseReplay } from '../physics/Phase2CollapseReplay';
 
 export const TOTAL_FRAMES = 288;
 export const FPS = 24;
@@ -39,6 +41,10 @@ export class HangarCrashScene {
   private aircraft: AircraftBuildResult;
   private hangar: HangarBuildResult;
   private collisionRig: AircraftCollisionRig;
+  private phase2Glass: Phase2GlassReplay | null = null;
+  public phase2GlassLoaded = false;
+  private phase2Collapse: Phase2CollapseReplay | null = null;
+  public phase2CollapseLoaded = false;
   private debris: TrackedDebris[] = [];
   private shatteredBays = new Set<string>();
   private engine: IPhysicsEngine;
@@ -135,8 +141,51 @@ export class HangarCrashScene {
     this.resetSimulation();
   }
 
+  public async initPhase2Glass(): Promise<boolean> {
+    const replay = await loadPhase2GlassReplay(this.hangar.intactBayPanes);
+    if (!replay) return false;
+    this.phase2Glass = replay;
+    this.phase2GlassLoaded = true;
+    this.scene.add(replay.root);
+    replay.setWireframe(this.showWireframe);
+    for (const d of this.debris) {
+      if (d.kind === 'glass' && d.bayKey && replay.coveredBays.has(d.bayKey)) {
+        d.mesh.visible = false;
+      }
+    }
+    this.phase2Glass.update(this.simTime);
+    return true;
+  }
+
+  public async initPhase2Collapse(): Promise<boolean> {
+    const replay = await loadPhase2CollapseReplay(this.hangar.collapsibleRoofGroup);
+    if (!replay) return false;
+    this.phase2Collapse = replay;
+    this.phase2CollapseLoaded = true;
+    this.scene.add(replay.root);
+    replay.setWireframe(this.showWireframe);
+    for (const col of this.hangar.steelColumns) {
+      if (replay.replacedColumns.has(col.id)) {
+        col.intactMesh.visible = false;
+        col.lowerStubMesh.visible = false;
+        col.upperStubMesh.visible = false;
+        col.flyingBeamMesh.visible = false;
+      }
+    }
+    for (const d of this.debris) {
+      if (d.kind === 'steel' && d.bayKey && /^bay_[2-7]_/.test(d.bayKey)) {
+        d.released = true;
+        d.mesh.visible = false;
+      }
+    }
+    this.phase2Collapse.reset();
+    return true;
+  }
+
   public setWireframe(enabled: boolean): void {
     this.showWireframe = enabled;
+    if (this.phase2Glass) this.phase2Glass.setWireframe(enabled);
+    if (this.phase2Collapse) this.phase2Collapse.setWireframe(enabled);
     for (const d of this.debris) {
       const mat = d.mesh.material as THREE.MeshStandardMaterial;
       if ('wireframe' in mat) mat.wireframe = enabled;
@@ -207,13 +256,26 @@ export class HangarCrashScene {
     this.oilSlick.reset();
     this.pyro.reset();
 
-    // Reset ductile plastic deformations & all shearable steel columns!
+    // Reset ductile plastic deformations, roof & all shearable steel columns!
     this.aircraft.applyPlasticDeformation(0, 0);
     this.hangar.resetColumns();
+    this.hangar.resetRoof();
+    if (this.phase2Collapse) {
+      for (const col of this.hangar.steelColumns) {
+        if (this.phase2Collapse.replacedColumns.has(col.id)) {
+          col.intactMesh.visible = false;
+        }
+      }
+      this.phase2Collapse.reset();
+    }
 
     // Restore all seamless pristine intact glass panes (ZERO cracks before impact!)
     for (const bp of this.hangar.intactBayPanes) {
       bp.mesh.visible = true;
+    }
+    if (this.phase2Glass) {
+      this.phase2Glass.reset();
+      this.phase2Glass.update(0);
     }
 
     // 1. Static Ground Plane
@@ -376,6 +438,8 @@ export class HangarCrashScene {
 
   public stepSimulation(dt: number, silent = false): void {
     if (this.simTime >= TOTAL_DURATION) {
+      if (this.phase2Glass) this.phase2Glass.update(this.simTime);
+      if (this.phase2Collapse) this.phase2Collapse.update(this.simTime);
       this.vfx.update(dt, this.simTime);
       this.oilSlick.update(this.simTime, this.oilSpread, this.oilBurn);
       this.pyro.update(this.simTime, this.pyroAge, this.vfx.toggles.fire);
@@ -433,6 +497,7 @@ export class HangarCrashScene {
     // 3A. Test ALL 19 Vertical Steel I-Beams (11 Atrium + 8 Wing-Zone Pilasters) for REAL Contact -> Bend -> SNAP!
     for (const col of this.hangar.steelColumns) {
       if (col.snapped) continue;
+      if (this.phase2Collapse && this.phase2Collapse.replacedColumns.has(col.id)) continue;
       const hit = this.collisionRig.testVerticalColumn(col.colX, col.colZ, col.height, 0.75);
       if (hit) {
         if (this.impactStartTime < 0) this.impactStartTime = this.simTime;
@@ -482,11 +547,14 @@ export class HangarCrashScene {
     // 3B. Test ALL 40 Glass Curtain-Wall Bays against all 8 Aircraft OBBs (nose, fuselage, engines & 66m wings!)
     for (const bp of this.hangar.intactBayPanes) {
       if (this.shatteredBays.has(bp.bayKey)) continue;
+      const isPhase2Bay = this.phase2Glass !== null && this.phase2Glass.coveredBays.has(bp.bayKey);
       const hit = this.collisionRig.testBox(bp.center, bp.halfExtents);
       if (hit) {
         if (this.impactStartTime < 0) this.impactStartTime = this.simTime;
         this.shatteredBays.add(bp.bayKey);
-        bp.mesh.visible = false;
+        if (!isPhase2Bay) {
+          bp.mesh.visible = false;
+        }
 
         if (!this.glassTriggered) {
           this.glassTriggered = true;
@@ -505,7 +573,10 @@ export class HangarCrashScene {
         for (const neighbor of this.hangar.intactBayPanes) {
           if (!this.shatteredBays.has(neighbor.bayKey) && neighbor.center.distanceTo(bp.center) < 4.8) {
             this.shatteredBays.add(neighbor.bayKey);
-            neighbor.mesh.visible = false;
+            const nPhase2 = this.phase2Glass !== null && this.phase2Glass.coveredBays.has(neighbor.bayKey);
+            if (!nPhase2) {
+              neighbor.mesh.visible = false;
+            }
             this.vfx.emitSplinterBurst(neighbor.center, 55, this.forwardDir.clone().multiplyScalar(Math.max(6, speed * 0.8)));
           }
         }
@@ -515,6 +586,9 @@ export class HangarCrashScene {
     // 3C. Release Shattered Glass Shards, Horizontal Transoms & WING-SLICED Corrugated Side-Hangar Wall Panels!
     for (const d of this.debris) {
       if (d.released || d.kind === 'nose' || d.kind === 'column_fly') continue;
+      if (d.kind === 'glass' && this.phase2Glass && d.bayKey && this.phase2Glass.coveredBays.has(d.bayKey)) {
+        continue;
+      }
 
       let shouldRelease = false;
       let hitPt = d.initialPosition ?? impactWorld;
@@ -682,7 +756,21 @@ export class HangarCrashScene {
       (this.velLines.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
     }
 
-    // 8. Update VFX, Spreading Oil Slick & Flickering Shadow-Casting Firelight
+    // 8. Update Phase 2 CD-MPM Glass & Rebar Collapse Replays, VFX, Oil Slick & Firelight
+    if (this.phase2Glass) {
+      this.phase2Glass.update(this.simTime);
+    }
+    if (this.phase2Collapse) {
+      const dropDelta = this.phase2Collapse.update(this.simTime);
+      if (dropDelta > 0.015 && Math.random() < 0.75) {
+        const dustPt = new THREE.Vector3(
+          (Math.random() - 0.5) * 14.0,
+          Math.max(4.0, 20.0 - this.phase2Collapse.lastRoofDrop),
+          -20.5 + (Math.random() - 0.5) * 4.5
+        );
+        this.vfx.emitSmokeBurst(dustPt, 2, 1.4);
+      }
+    }
     this.lastFireLightLevel = dynamicFireLightLevel;
     this.vfx.update(dt, this.simTime);
     this.oilSlick.update(this.simTime, this.oilSpread, this.oilBurn);

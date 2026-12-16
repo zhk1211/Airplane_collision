@@ -51,7 +51,7 @@ export class VfxManager {
     fire: true,
     sparks: true,
     smoke: true,
-    rain: true,
+    rain: false,
   };
 
   // Rain
@@ -115,6 +115,7 @@ export class VfxManager {
       depthWrite: false,
     });
     this.rainLines = new THREE.LineSegments(rainGeo, rainMat);
+    this.rainLines.visible = false;
     this.root.add(this.rainLines);
 
     // 2. Bouncing Molten Sparks
