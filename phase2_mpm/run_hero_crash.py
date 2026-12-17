@@ -230,7 +230,7 @@ def run_hero_crash(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run Phase 2 3D MLS-MPM Oslo Freeport Hero Impact Zone crash.")
-    parser.add_argument("--arch", default="auto", choices=["auto", "metal", "cpu"])
+    parser.add_argument("--arch", default="auto", choices=["auto", "cuda", "vulkan", "metal", "cpu"])
     parser.add_argument("--frames", type=int, default=48)
     parser.add_argument("--dx", type=float, default=0.50)
     parser.add_argument("--kinematic", action="store_true", help="Disable two-way rigid SDF coupling")

@@ -115,7 +115,7 @@ def run_single_regime(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run 3-regime MLS-MPM steel I-beam & rebar benchmark.")
-    parser.add_argument("--arch", default="auto", choices=["auto", "metal", "cpu"])
+    parser.add_argument("--arch", default="auto", choices=["auto", "cuda", "vulkan", "metal", "cpu"])
     parser.add_argument(
         "--output",
         default=str(Path(__file__).resolve().parent / "outputs" / "beam_benchmark"),

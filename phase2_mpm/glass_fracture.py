@@ -782,7 +782,7 @@ class CDMPMGlassSolver:
                     )
                     self.x[p] = new_x
 
-    def substep(self, dt: float) -> np.ndarray:
+    def substep(self, dt: float, sync_impulse: bool = True) -> np.ndarray:
         self.clear_grid()
         if self.has_rig:
             self.rig.clear_impulses()
@@ -791,7 +791,10 @@ class CDMPMGlassSolver:
         self.compute_grid_laplacian()
         imp = np.zeros(3, dtype=np.float32)
         if self.has_rig:
-            imp = self.rig.advance_rigid_body(dt, two_way=self.two_way_coupling)
+            if sync_impulse:
+                imp = self.rig.advance_rigid_body(dt, two_way=self.two_way_coupling)
+            else:
+                self.rig.advance_rigid_body_async(dt, two_way=self.two_way_coupling)
         self.g2p(dt)
         self.total_time += float(dt)
         return imp
@@ -799,10 +802,13 @@ class CDMPMGlassSolver:
     def step(self, frame_dt: float, substep_dt: float = 2.0e-4) -> np.ndarray:
         n_sub = max(1, int(np.ceil(frame_dt / substep_dt)))
         dt = frame_dt / n_sub
-        total_imp = np.zeros(3, dtype=np.float32)
+        if self.has_rig:
+            self.rig.clear_frame_impulse()
         for _ in range(n_sub):
-            total_imp += self.substep(dt)
-        return total_imp
+            self.substep(dt, sync_impulse=False)
+        if self.has_rig:
+            return self.rig.frame_impulse[None].to_numpy()
+        return np.zeros(3, dtype=np.float32)
 
     def export_state(self) -> dict[str, np.ndarray]:
         n = self.num_particles

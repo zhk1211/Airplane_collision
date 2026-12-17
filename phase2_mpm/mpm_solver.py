@@ -22,13 +22,20 @@ MAT_CONCRETE = 3
 
 
 def init_taichi(arch: str = "auto") -> str:
-    """Initialize Taichi runtime (trying Metal first when ``arch == 'auto'``)."""
-    order = ["metal", "cpu"] if arch == "auto" else [arch]
+    """Initialize Taichi runtime (trying GPU backends before CPU when ``arch == 'auto'``)."""
+    arch_map = {
+        "cuda": ti.cuda,
+        "metal": ti.metal,
+        "vulkan": ti.vulkan,
+        "cpu": ti.cpu,
+    }
+    order = ["cuda", "metal", "vulkan", "cpu"] if arch == "auto" else [arch]
     last_err: Optional[Exception] = None
     for backend in order:
+        if backend not in arch_map:
+            raise ValueError(f"Unsupported Taichi arch: {backend}")
         try:
-            ti_arch = ti.metal if backend == "metal" else ti.cpu
-            ti.init(arch=ti_arch, default_fp=ti.f32, random_seed=42)
+            ti.init(arch=arch_map[backend], default_fp=ti.f32, random_seed=42)
             return backend
         except Exception as exc:  # pragma: no cover - fallback path
             last_err = exc
@@ -530,7 +537,7 @@ class MLSMpmSolver:
                 )
                 self.x[p] = new_x
 
-    def substep(self, dt: float) -> np.ndarray:
+    def substep(self, dt: float, sync_impulse: bool = True) -> np.ndarray:
         """Execute one MLS-MPM + rigid SDF substep."""
         self.clear_grid()
         if self.has_rig:
@@ -539,7 +546,10 @@ class MLSMpmSolver:
         self.grid_op(dt, 1 if self.has_rig else 0)
         imp = np.zeros(3, dtype=np.float32)
         if self.has_rig:
-            imp = self.rig.advance_rigid_body(dt, two_way=self.two_way_coupling)
+            if sync_impulse:
+                imp = self.rig.advance_rigid_body(dt, two_way=self.two_way_coupling)
+            else:
+                self.rig.advance_rigid_body_async(dt, two_way=self.two_way_coupling)
         self.g2p(dt)
         self.total_time += float(dt)
         self.total_substeps += 1
@@ -549,10 +559,13 @@ class MLSMpmSolver:
         """Advance simulation by ``frame_dt`` using fixed substeps."""
         n_sub = max(1, int(np.ceil(frame_dt / substep_dt)))
         dt = frame_dt / n_sub
-        total_imp = np.zeros(3, dtype=np.float32)
+        if self.has_rig:
+            self.rig.clear_frame_impulse()
         for _ in range(n_sub):
-            total_imp += self.substep(dt)
-        return total_imp
+            self.substep(dt, sync_impulse=False)
+        if self.has_rig:
+            return self.rig.frame_impulse[None].to_numpy()
+        return np.zeros(3, dtype=np.float32)
 
     def mark_released(self, indices: np.ndarray) -> None:
         """Mark detached particles released so MPM grid-sticking ceases across fracture cuts."""

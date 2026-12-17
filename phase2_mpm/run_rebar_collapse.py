@@ -230,7 +230,7 @@ def run_rebar_collapse(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run Section 3.2 Building Steel & Rebar collapse.")
-    parser.add_argument("--arch", default="auto", choices=["auto", "metal", "cpu"])
+    parser.add_argument("--arch", default="auto", choices=["auto", "cuda", "vulkan", "metal", "cpu"])
     parser.add_argument("--frames", type=int, default=48)
     parser.add_argument("--dx", type=float, default=0.40)
     parser.add_argument("--output", default=None)

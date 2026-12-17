@@ -237,7 +237,7 @@ def run_glass_fracture(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run Section 3.1 CD-MPM + Voronoi glass fracture.")
-    parser.add_argument("--arch", default="auto", choices=["auto", "metal", "cpu"])
+    parser.add_argument("--arch", default="auto", choices=["auto", "cuda", "vulkan", "metal", "cpu"])
     parser.add_argument("--frames", type=int, default=48)
     parser.add_argument("--fps", type=int, default=24)
     parser.add_argument("--ds", type=float, default=0.16)

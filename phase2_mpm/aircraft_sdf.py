@@ -5,6 +5,7 @@ Aligned 1:1 with the Phase 1 TypeScript rig in
 Supports both the full 8-part 747 assembly and single-box/sphere impactor modes
 for isolated beam benchmarks.
 """
+from __future__ import annotations
 
 import math
 from dataclasses import dataclass
@@ -132,10 +133,15 @@ class AircraftSDFRig:
         )
 
         # Taichi fields
+        self.part_local_center = ti.Vector.field(3, dtype=ti.f32, shape=MAX_SDF_PARTS)
         self.part_center = ti.Vector.field(3, dtype=ti.f32, shape=MAX_SDF_PARTS)
         self.part_half_extents = ti.Vector.field(3, dtype=ti.f32, shape=MAX_SDF_PARTS)
         self.part_rot = ti.Matrix.field(3, 3, dtype=ti.f32, shape=MAX_SDF_PARTS)
         self.part_inv_rot = ti.Matrix.field(3, 3, dtype=ti.f32, shape=MAX_SDF_PARTS)
+
+        local_c_pad = np.zeros((MAX_SDF_PARTS, 3), dtype=np.float32)
+        local_c_pad[: self.num_parts] = self.local_centers
+        self.part_local_center.from_numpy(local_c_pad)
 
         self.rig_pos = ti.Vector.field(3, dtype=ti.f32, shape=())
         self.rig_vel = ti.Vector.field(3, dtype=ti.f32, shape=())
@@ -145,6 +151,11 @@ class AircraftSDFRig:
         self.rig_inv_mass = ti.field(dtype=ti.f32, shape=())
         self.rig_impulse = ti.Vector.field(3, dtype=ti.f32, shape=())
         self.rig_torque_impulse = ti.Vector.field(3, dtype=ti.f32, shape=())
+        self.frame_impulse = ti.Vector.field(3, dtype=ti.f32, shape=())
+        self._step_dt = ti.field(dtype=ti.f32, shape=())
+        self._step_two_way = ti.field(dtype=ti.i32, shape=())
+        self._cached_dt = -1.0
+        self._cached_two_way = -1
 
         self.rig_mass[None] = float(mass)
         self.rig_inv_mass[None] = 1.0 / float(mass) if mass > 0.0 else 0.0
@@ -215,32 +226,44 @@ class AircraftSDFRig:
         self.rig_torque_impulse[None] = ti.Vector([0.0, 0.0, 0.0])
 
     @ti.kernel
-    def sync_parts_kernel(self):
-        pos = self.rig_pos[None]
-        r = self.rig_rot[None]
-        for i in range(self.num_parts):
-            # Re-translate part centers around updated rig_pos while keeping rotation
-            # (rotation is constant or updated by host when kinematic/yaw-locked)
-            pass
-        _ = pos
-        _ = r
+    def clear_frame_impulse(self):
+        self.frame_impulse[None] = ti.Vector([0.0, 0.0, 0.0])
+
+    @ti.kernel
+    def advance_rigid_body_kernel(self):
+        dt = self._step_dt[None]
+        two_way = self._step_two_way[None]
+        imp = self.rig_impulse[None]
+        self.frame_impulse[None] += imp
+        vel = self.rig_vel[None]
+        inv_m = self.rig_inv_mass[None]
+        if two_way != 0 and inv_m > 0.0:
+            vel = vel + imp * inv_m
+            if ti.static(self.constrain_ground):
+                vel[1] = 0.0
+            self.rig_vel[None] = vel
+        pos = self.rig_pos[None] + dt * vel
+        self.rig_pos[None] = pos
+        rot = self.rig_rot[None]
+        for i in ti.static(range(self.num_parts)):
+            self.part_center[i] = rot @ self.part_local_center[i] + pos
+
+    def advance_rigid_body_async(self, dt: float, two_way: bool = True) -> None:
+        """Advance rigid pose on GPU without host synchronization."""
+        dt_f = float(dt)
+        tw_i = 1 if two_way else 0
+        if dt_f != self._cached_dt:
+            self._step_dt[None] = dt_f
+            self._cached_dt = dt_f
+        if tw_i != self._cached_two_way:
+            self._step_two_way[None] = tw_i
+            self._cached_two_way = tw_i
+        self.advance_rigid_body_kernel()
 
     def advance_rigid_body(self, dt: float, two_way: bool = True) -> np.ndarray:
         """Apply accumulated contact impulses and advance rigid pose by dt."""
-        imp = self.rig_impulse[None].to_numpy()
-        vel = self.rig_vel[None].to_numpy()
-        pos = self.rig_pos[None].to_numpy()
-
-        if two_way and self.rig_inv_mass[None] > 0.0:
-            vel = vel + imp * float(self.rig_inv_mass[None])
-            if self.constrain_ground:
-                vel[1] = 0.0
-            self.rig_vel[None] = vel
-
-        pos = pos + dt * vel
-        self.rig_pos[None] = pos
-        self.sync_parts_from_host(pos, self._host_rot)
-        return imp
+        self.advance_rigid_body_async(dt, two_way=two_way)
+        return self.rig_impulse[None].to_numpy()
 
     def get_world_part_boxes(self) -> list[dict]:
         """Return current world-space OBB dictionaries for visualization/export."""
