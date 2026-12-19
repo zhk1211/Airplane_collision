@@ -1,0 +1,72 @@
+{
+  "angles": "1e441570677dfb5f60e3371818f287bf3435d3d8b6ad846b7731d39e7fe962de",
+  "cache": "e1aadebd5fa0a3b98c035218daf718a25067a85e5645c59b225645f2a337c69c",
+  "rigs": {
+    "RA": {
+      "panel": 26,
+      "first": 113,
+      "last": 219,
+      "mean": 0.8946470041707453,
+      "min": 0.6365906260357478,
+      "worst_f": 195,
+      "clearance_m": {
+        "focus_m": 4.558782929103105,
+        "steel_m": 1.9662602589303215,
+        "airframe_m": 2.1043051539356386,
+        "glass_m": 0.09283494927670292,
+        "z": 0.38448940929795705
+      },
+      "closest_frame": {
+        "focus_m": 227,
+        "steel_m": 317,
+        "airframe_m": 299,
+        "glass_m": 273,
+        "z": 329
+      }
+    },
+    "RB": {
+      "panel": 11,
+      "first": 124,
+      "last": 230,
+      "mean": 0.9308307156280491,
+      "min": 0.6736424272437358,
+      "worst_f": 212,
+      "clearance_m": {
+        "focus_m": 4.101038893185457,
+        "steel_m": 0.16252001771716224,
+        "airframe_m": 1.7321647500649038,
+        "glass_m": 0.09011080243170581,
+        "z": 0.36
+      },
+      "closest_frame": {
+        "focus_m": 248,
+        "steel_m": 329,
+        "airframe_m": 328,
+        "glass_m": 281,
+        "z": 247
+      }
+    },
+    "RCG": {
+      "panel": 30,
+      "first": 109,
+      "last": 212,
+      "mean": 0.90274395776638,
+      "min": 0.7269514906939264,
+      "worst_f": 109,
+      "clearance_m": {
+        "focus_m": 4.637800438368213,
+        "steel_m": 2.2209036884572826,
+        "airframe_m": 2.6302524822701496,
+        "glass_m": 0.0377270873719824,
+        "z": 0.29
+      },
+      "closest_frame": {
+        "focus_m": 241,
+        "steel_m": 329,
+        "airframe_m": 267,
+        "glass_m": 280,
+        "z": 242
+      }
+    }
+  }
+}

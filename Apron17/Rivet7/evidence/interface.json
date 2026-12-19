@@ -1,0 +1,45 @@
+{
+  "tag": "paneprobe",
+  "signature": "6a077bc4677948b4d80359c2071d93004ceb79679e97ac7b88083af2b7c7aa80",
+  "mp4": "559c331e214e78de4a6066c4ddf16b17530121bf6271b624a782c1feffad1a49",
+  "frames": [
+    112,
+    124,
+    130,
+    140,
+    167,
+    190,
+    213,
+    227
+  ],
+  "atlas": "b4b81d5858016cf9cfa0f26693dee03ae5fc698d623360ed87f00a2c7e232682",
+  "atlas_size": [
+    2560,
+    2880
+  ],
+  "subjects": [
+    "clear",
+    "facets",
+    "dielectric"
+  ],
+  "coverage": "38682d1c619b96e98170ad90953dc541c2a7c74743a1ebbb17f9b1f2d909feb5",
+  "geometry": "15a03362007126e990093655c479020261164f5ed2d15bc25feb59fc16d05fa4",
+  "sources": {
+    "interface_study.py": "c548a9b53ea274007ee593877911f2a856dc3eaa8629bcc9dd2859ec20310e13",
+    "transmit.py": "cb4f356355c26df22b3dfb05ac4f1fefdbcb7182185f8552e92ae55e72e7666d",
+    "grainlight.py": "34e9387b3a9e4b65e811ae7886a0c7a6820c2d46f3f4825eca82f51f8109e159"
+  },
+  "threshold": 12.0,
+  "weighted_differences": true,
+  "control_padding_px": 30,
+  "geometry_mask_only": true,
+  "crop_size": [
+    442,
+    248
+  ],
+  "jpg": "05d9c5b869f264068a37d5d938aa39b31d50cef67f86b3c664090011ab5eb09f",
+  "csv": "f0a86cb53791cd12db734ab155cddd738c5615250dd997fbbef0c5a9f12071e5",
+  "baseline_mae": 0.03941043963727687,
+  "increased_mae_after_crack": 5,
+  "increased_over12_after_crack": 6
+}

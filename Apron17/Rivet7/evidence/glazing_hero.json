@@ -1,0 +1,46 @@
+{
+  "source": "062be22b5311d09d15ce92a63b0bfb94b4138671203323c52c3897ec84bcfed1",
+  "samples": 240,
+  "primary": {
+    "n": 7939,
+    "length_mm_quantile_05_50_95": [
+      58.083,
+      203.198,
+      321.744
+    ],
+    "sub_30mm": 44
+  },
+  "children": {
+    "n": 35243,
+    "length_mm_quantile_05_50_95": [
+      18.184,
+      90.426,
+      157.153
+    ],
+    "sub_30mm": 2862
+  },
+  "mass_kg": 8351.7696,
+  "max_pane_area_error_m2": 2.574081410244844e-07,
+  "max_family_error_m2": 1.072476152330637e-08,
+  "max_basis_error": 5.960464477539062e-07,
+  "min_ground_m": 0.002873291727155447,
+  "exposure_vertices": 37433888,
+  "loft_inside": 0,
+  "peak_loft_inside_m": 0.0,
+  "peak_active": 36357,
+  "outside_published_ticks": 1,
+  "last": {
+    "frame": 329,
+    "physical_s": 3.3066667,
+    "intact": 0,
+    "flying": 12577,
+    "bonded": 0,
+    "sleeping": 23780,
+    "active": 36357,
+    "released_m2": 371.18976,
+    "lying_m2": 232.112165,
+    "secondary_m2": 347.275966,
+    "intact_m2": 0.0,
+    "above_2m": 6564
+  }
+}

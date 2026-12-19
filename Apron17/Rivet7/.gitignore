@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+*.dylib
+*.so
+*.o
+*.exe
+*.mp4
+*.zip
+.DS_Store
+.env*
+.venv/
+/out/
+/jobs/
+/movies/
+/archive/
+/Rivet7-Player.html
+/Rivet7-Lab.html

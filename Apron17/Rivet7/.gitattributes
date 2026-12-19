@@ -1,0 +1,6 @@
+# Byte-exact hashes of raw CSVs, measurement grids and source files are part of the evidence.
+* text=auto eol=lf
+*.csv -text whitespace=cr-at-eol
+*.grid binary
+*.webp binary
+*.jpg binary

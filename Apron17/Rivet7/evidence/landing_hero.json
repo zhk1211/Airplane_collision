@@ -1,0 +1,28 @@
+{
+  "sources": {
+    "landing.cpp": "35a92808e13f19a852dce94f15c80147f23d36861805b5b64590e18706b19485",
+    "landing.py": "2a4da85dcc83472429fd77fb0392ceff9a178e8e59fd31d2ab70a42e33782230",
+    "solid.py": "b7216bf580c876e51a0a9223ebdcfc950ef5249fb9375122a663fde7a2ba2246",
+    "fallout.py": "4d516441e5ab18745e755528a5a7757866e00011f8d038d83e8980bf9d305723",
+    "crystal.py": "914e8e1ae73dbbe9f4cce83e0478de299c680ce1cf4d8fa37954b1a3f958690f",
+    "out/glazing/dice_hero/hero.glass": "87e2af3bfa98e75bfd9cb9c18a76d09f1e9bfffa2cebd20f6d49faca258024e7",
+    "out/glazing/dice_hero/c05.glass": "a2f43c2834992192c9ec3fed8b6402ac9f11395c0db0a5b95ee02a99ce5d43a7"
+  },
+  "files": {
+    "hero": "981af57d9fb33ddb7c7805ca925c160db530ab4e606a1e7c55b3d132fcf9f152",
+    "c05": "3d1efe3208224a68325dac1d64a83ef06d6a93ee2ceeb2010cbb742fcf9420fd"
+  },
+  "physical_ticks": 423,
+  "entries": 396384,
+  "wakes": 51873,
+  "falls": 15841,
+  "tested": 755051,
+  "peak_layers": 28,
+  "peak_ever_m": 0.252675,
+  "rms_horizontal_adjustment_m": 0.0384466759,
+  "peak_horizontal_adjustment_m": 0.0917827971,
+  "updates": 409703,
+  "entry_stream": "ac3388bcb48947ebbb16d48bf1aaf549cb5f0c8fa73e4b285030c9477a38adcf",
+  "support_checks": true,
+  "collision_checks": true
+}

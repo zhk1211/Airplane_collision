@@ -1,0 +1,34 @@
+{
+  "steel": "8e7d229033c9db36a4ae170e92c3f3cb4a2d09e0fe3eb614df9431d64d50bec2",
+  "source": "99c1a89811c3f48e08c588bd021cb4b623019e4e51dc602853529f4490b8955e",
+  "old": {
+    "tested": 35544662,
+    "hits": 33,
+    "max_m": 0.06715702855680374,
+    "last_station_m": 44.109594167534716
+  },
+  "new": {
+    "tested": 35544662,
+    "hits": 0,
+    "max_m": 0.0,
+    "last_station_m": 44.10877877599419
+  },
+  "same_polygons": true,
+  "first_changed_F": 306,
+  "changed_ids": [
+    14644
+  ],
+  "changed_pose_count": 24,
+  "hero": {
+    "tested": 37433888,
+    "hits": 0,
+    "max_m": 0.0,
+    "last_station_m": 40.77867670022183
+  },
+  "c05": {
+    "tested": 9692708,
+    "hits": 0,
+    "max_m": 0.0,
+    "last_station_m": 9.489313172174318
+  }
+}

@@ -1,0 +1,130 @@
+{
+  "kinematics": {
+    "segments": 1125,
+    "mass": 23370,
+    "cuts": 7,
+    "maxStretch": 0.0008362788565125,
+    "maxV": 49.96724662055,
+    "maxPen": 0,
+    "residual": 0.004789919967688,
+    "Merr": 0,
+    "Perr": 0,
+    "rear": 3,
+    "impulse": 391737.4184415,
+    "speed": 9.77582056737,
+    "imbalance": 2.237726045656e-16,
+    "peakFrame": 326,
+    "peakNode": 1197,
+    "peakStep": 6,
+    "retired": 1,
+    "torque": 3.36449747437e-15,
+    "contacts": 31064,
+    "contact": 97,
+    "clip": 46,
+    "clip_first": 105,
+    "first_cut": 134,
+    "not_joint": 6,
+    "first_foot": 134,
+    "feet": 6,
+    "roof": 11.648749351501465,
+    "min_roof": 10.561097145080566,
+    "eaves": 4,
+    "seams": 24,
+    "one_end": 28,
+    "free": 9,
+    "hinge_frames": 225,
+    "spin_p99": 16.71039581298828,
+    "real_speed": 41.66707098484039,
+    "orthogonality": 6.1641912907361984e-06,
+    "impulse_error": 7.552444003522396e-09,
+    "midspan": 4.015872478485107,
+    "loft": {
+      "col": [
+        0.0,
+        0,
+        0,
+        90
+      ],
+      "bar": [
+        0.0,
+        0,
+        0,
+        90
+      ],
+      "roof": [
+        0.0,
+        0,
+        0,
+        90
+      ]
+    },
+    "sha256": "8e7d229033c9db36a4ae170e92c3f3cb4a2d09e0fe3eb614df9431d64d50bec2"
+  },
+  "ledger": {
+    "sha256": "f683a66648e185328b2010b4960dd8a7dd34aec186294a31661c823949d523c2",
+    "track_hash": "8e7d229033c9db36a4ae170e92c3f3cb4a2d09e0fe3eb614df9431d64d50bec2",
+    "contacts": 31064,
+    "first_time": 0.2004166666666679,
+    "residual": 1.4551915228366852e-11,
+    "net_y": 391737.4184415274,
+    "contributors": {
+      "roof": {
+        "records": 279,
+        "net_y": 1353.013051910008,
+        "normal_sum": 12806.469316654733,
+        "first": 187,
+        "last": 318,
+        "peak_frame": 187,
+        "peak_frame_J": 1146.1833153419832
+      },
+      "column": {
+        "records": 23236,
+        "net_y": 249291.0339553075,
+        "normal_sum": 504803.4089207055,
+        "first": 97,
+        "last": 329,
+        "peak_frame": 241,
+        "peak_frame_J": 8780.749677325477
+      },
+      "girder": {
+        "records": 6132,
+        "net_y": 14572.374566303437,
+        "normal_sum": 27959.309967425288,
+        "first": 109,
+        "last": 329,
+        "peak_frame": 245,
+        "peak_frame_J": 2010.8939412449338
+      },
+      "side_door": {
+        "records": 1417,
+        "net_y": 126520.99686800645,
+        "normal_sum": 144487.93648581256,
+        "first": 241,
+        "last": 329,
+        "peak_frame": 277,
+        "peak_frame_J": 25951.121448029236
+      }
+    },
+    "aft_19m": {
+      "records": 20792,
+      "net_y": 336537.6935143434,
+      "normal_sum": 580689.4041744316,
+      "first": 233,
+      "last": 329,
+      "peak_frame": 277,
+      "peak_frame_J": 28189.60128375627
+    }
+  },
+  "subframe_samples": 478,
+  "one_sided_at_rupture": 3,
+  "trim_m": 0.211,
+  "face_stiffness_Nm": 120000000.0,
+  "tip_window_s": 0.06,
+  "sha": {
+    ".csv": "fcf3306dc4b1600d195a48282b14a1ab74fd30fd66130a4dadaf144737e24d2b",
+    ".json": "cd6efdf8ee93bb313c2d530e2c3186b1d06b6eafb9a699a0c19b2c1fa7f2702a",
+    ".bin": "8e7d229033c9db36a4ae170e92c3f3cb4a2d09e0fe3eb614df9431d64d50bec2",
+    ".loads": "f683a66648e185328b2010b4960dd8a7dd34aec186294a31661c823949d523c2",
+    ".detail": "38ec5c95a00ed1b91c19b26dde9482aadca124d8427b905bb4231d0164ece59c"
+  }
+}

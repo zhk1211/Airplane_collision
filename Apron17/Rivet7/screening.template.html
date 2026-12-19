@@ -1,0 +1,113 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rivet 7 · 机库碰撞放映室</title>
+<style>
+:root{color-scheme:dark;--text:#e9f1f2;--grey:#a1b1bb;--accent:#72e4d7;--line:#2a3943}
+*{box-sizing:border-box}body{margin:0;background:#0c1319;color:var(--text);font:15px/1.55 -apple-system,"PingFang SC","Microsoft Yahei",sans-serif}
+main{width:min(1320px,95%);margin:26px auto 32px}header,.tools,.switch,.stats{display:flex;gap:10px;flex-wrap:wrap;align-items:center}header{margin-bottom:16px;justify-content:space-between}
+h1{font-size:clamp(21px,2.5vw,30px);font-weight:560;margin:4px 0;letter-spacing:.035em}
+small,time,.num{font:13px/1.4 ui-monospace,monospace;color:var(--grey);font-variant-numeric:tabular-nums}
+small{color:var(--accent);font-size:12px;letter-spacing:.16em}p{margin:6px 0 12px}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}button,select,.pill{cursor:pointer;color:#deebef;background:#16232d;padding:8px 12px;font-size:14px;border:1px solid #354751;border-radius:6px;white-space:nowrap}
+button:hover,.pill:hover{border-color:var(--accent);text-decoration:none}button[aria-pressed=true],#toggle{color:#0a2928;background:var(--accent);border-color:var(--accent)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #ffc38a;outline-offset:2px}
+.screen{display:grid;grid-template-columns:minmax(0,1fr) 258px;gap:18px}
+.video{background:#070e13;overflow:hidden;border:1px solid var(--line);border-radius:10px;align-self:start}
+video{width:100%;aspect-ratio:16/9;background:#030709;display:block;object-fit:contain;cursor:pointer}
+#seek{width:100%;accent-color:var(--accent);cursor:pointer;height:17px;margin:0}
+.controls{padding:10px 14px 14px}.tools{justify-content:space-between;gap:6px}.switch{gap:6px}
+#clock{color:var(--text);font-size:14px;white-space:nowrap}.line{height:1px;background:var(--line);margin:11px 0}
+#tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#tabs button{text-align:left;white-space:normal;padding:9px 10px;font-size:14px}#tabs button b{display:block;font-size:11px;opacity:.82;font-weight:500;letter-spacing:.02em}
+#title{font-size:19px;font-weight:600;margin-top:0}#text,#hint,#error,footer{font-size:13px;color:var(--grey)}
+#error{color:#ffbf79;padding:5px 12px}#current{color:#ffbf79;font-size:12px}
+#events{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
+#events button{font-size:13px;padding:7px 9px;text-align:left}
+#events button span{display:block;color:var(--accent);font-size:11px}
+#stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+#stats span{display:block;font-size:12px;color:var(--grey)}#stats strong{font:16px/1.7 ui-monospace,monospace;color:#e6f4f7}
+#stats strong.conserve{color:var(--accent)}.titlebar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px}
+footer{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+@media(max-width:925px){.screen{grid-template-columns:1fr;gap:14px}#tabs{grid-template-columns:repeat(4,1fr)}#stats{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:595px){main{margin-top:15px;width:93%}#tabs{grid-template-columns:1fr 1fr}#stats{grid-template-columns:1fr 1fr}#tabs button{padding:7px 9px}button,select,.pill{padding:7px 9px;font-size:13px}.tools,.switch{gap:4px}#clock{font-size:12px}.controls{padding:5px 8px 10px}.titlebar{padding:7px 9px}#current{font-size:11px}}
+</style></head>
+<body><main>
+<header><div><small>APRON 17　 /　 RIVET 7.6</small><h1>机库碰撞放映室</h1></div>
+<div class="switch"><a class="pill" href="Rivet7-Lab.html#pane26">体积追踪 ↗</a><a class="pill" href="Rivet7-Lab.html#optics">材质对照 ↗</a></div></header>
+<div class="screen"><div>
+<div class="video">
+<div class="titlebar"><span id="current"></span><time id="clock"></time></div>
+<video id="v" playsinline preload="auto" aria-label="机库碰撞成片，点击播放或暂停"></video>
+<div id="error" hidden>此浏览器无法播放。请先完整解压影片包，再打开本页或直接打开 movies 中的 MP4。</div>
+<div class="controls"><input type="range" min="0" max="239" value="0" step="1" aria-label="选择检查帧" id="seek">
+<div class="tools"><div class="switch"><button id="toggle">播放</button><button id="back" aria-label="上一帧">‹</button><button id="next" aria-label="下一帧">›</button>
+<select id="speed" aria-label="播放速度"><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option></select></div>
+<div class="switch"><button id="sound">静音</button><button id="full">全屏</button><a class="pill" id="direct" href="movies/">MP4 ↗</a></div></div></div></div>
+<div id="events"></div>
+<div id="hint">同一时间轴切换视角时保留帧号。按空格播放或暂停，方向键逐帧。每条片 8 秒，均为 1080p / 30 fps，含声音。</div>
+</div><aside>
+<div id="tabs"></div><div class="line"></div><div id="title"></div><p id="text"></p>
+<small id="scope"></small><div id="stats"></div><p id="note" style="font-size:12px;color:var(--grey)"></p>
+</aside></div>
+<footer>画中没有明火。玻璃和扬尘分别计算。「活动」包含仍在滑动的碎块。「旧版」指每簇只画一粒的 7.5，不是动力学质量变化。教学慢片是另一条基准解，不套用普通剪辑的统计。</footer>
+</main>
+<script type="application/json" id="db">%%DATA%%</script>
+<script>
+'use strict';
+const db=JSON.parse(document.getElementById('db').textContent),$=x=>document.getElementById(x),v=$('v');
+let current=-1, pending=null, displayed=-1, ticket=0;
+const F=[[98,'首格起裂'],[125,'脱框'],[134,'首处断柱'],[190,'柱脚滑移'],[242,'机翼到达'],[310,'屋盖']];
+const RA=[[112,'破裂前'],[124,'过半脱框'],[140,'检查缩水'],[190,'下落'],[227,'过半落稳'],[267,'镜头移开']];
+const C=[[111,'首次接触'],[117,'起裂'],[148,'端板脱开'],[225,'柱身断开']];
+const buttons=db.clips.map((a,i)=>{const b=document.createElement('button');b.innerHTML='<b>'+a.category+'</b>'+a.title;b.onclick=()=>select(i);$('tabs').append(b);return b});
+const index=()=>Math.min(239,Math.max(0,Math.floor(v.currentTime*30+.0001)));
+function ui(i){
+ if(i===displayed)return; displayed=i;
+ const a=db.clips[current],f=i+90,slow=a.group==='C';
+ const physical=slow?(i+40)/300:i<=6?i/30:.2+(i-6)/75;
+ $('seek').value=i;
+ $('clock').textContent=(slow?'C':'F')+String(f).padStart(3,'0')+'   /   '+(i/30).toFixed(2)+' s';
+ $('current').textContent=a.title+'　·　物理 '+physical.toFixed(3)+' s';
+ const pane=a.group==='RA', steel=a.group==='S',row=slow||steel?null:pane?db.pane[i]:db.all[i];
+ const qs=slow||steel?[]:pane?['原格实体','旧版实体','脱框活动','落地静止']:['全场实体','旧版实体','脱框活动','落地静止'];
+ $('stats').innerHTML=qs.map((s,k)=>'<div><span>'+s+'</span><strong class="'+(k?'':'conserve')+'">'+row[k].toFixed(pane?2:3)+(pane?' L':' m³')+'</strong></div>').join('');
+ $('scope').textContent=steel?'结构反例　/　无玻璃':slow?'C05　/　300 Hz':pane?'26 号窗　/　升':'40 格玻璃　/　立方米';
+ $('note').textContent=steel?'三组使用相同摄影机，但不是同一物理解。':slow?'此处相隔 259.17 ms 的两次失效发生在不同高度。':pane?'只统计 26 号窗，包含画外碎块。落稳后仍可被再次推动。':'同一批动力学载体，分别对两种几何表达积分，包含画外部分。';
+}
+function seek(i){
+ i=Math.min(239,Math.max(0,i)); v.pause();
+ if(pending){pending.i=i;pending.play=false}else v.currentTime=(i+.2)/30;
+ ui(i)
+}
+function select(j){
+ if(current===j)return;
+ const a=db.clips[j],prev=db.clips[current];
+ const same=prev&&(['C','S'].includes(a.group)||['C','S'].includes(prev.group)?prev.group===a.group:true);
+ const i=same?(pending?.i??index()):0,play=!!same&&(pending?.play??(!v.paused&&!v.ended));
+ const id=++ticket;v.pause();current=j;displayed=-1;pending={i,play};
+ buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(j===k)));
+ $('error').hidden=true;$('title').textContent=a.title;$('text').textContent=a.text;$('direct').href=a.path;
+ const events=$('events');events.replaceChildren();
+ for(const [f,t] of a.group==='C'?C:a.group==='RA'?RA:a.group==='S'?[[90,'开始'],[125,'基准首断'],[329,'末帧']]:F){
+   const b=document.createElement('button');b.innerHTML='<span>'+(a.group==='C'?'C':'F')+String(f).padStart(3,'0')+'</span>'+t;b.onclick=()=>seek(f-90);events.append(b)
+ }
+ ui(i);
+ v.onloadedmetadata=()=>{if(id!==ticket||!pending)return;const p=pending;pending=null;
+   v.playbackRate=Number($('speed').value);v.currentTime=(p.i+.2)/30;ui(p.i);if(p.play)v.play().catch(()=>{})};
+ v.src=a.path;v.load()
+}
+v.onerror=()=>{$('error').hidden=false};
+function play(){if(pending){pending.play=!pending.play;return}if(v.paused){if(v.ended||index()===239)v.currentTime=0;v.play().catch(()=>{})}else v.pause()}
+v.onpause=()=>{$('toggle').textContent='播放'};
+v.onplay=()=>{$('toggle').textContent='暂停'};
+v.ontimeupdate=()=>{if(!pending)ui(index())};
+v.onseeked=()=>{if(!pending)ui(index())};
+function tick(){if(!v.paused&&!pending)ui(index());requestAnimationFrame(tick)}
+$('toggle').onclick=v.onclick=play;$('back').onclick=()=>seek(displayed-1);$('next').onclick=()=>seek(displayed+1);
+$('seek').oninput=e=>seek(+e.target.value);$('speed').onchange=e=>v.playbackRate=+e.target.value;
+$('sound').onclick=()=>{v.muted=!v.muted;$('sound').textContent=v.muted?'开声音':'静音'};
+$('full').onclick=()=>{if(v.requestFullscreen)v.requestFullscreen().catch(()=>{});else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen()};
+window.addEventListener('keydown',e=>{if(['BUTTON','SELECT','INPUT','A'].includes(e.target.tagName))return;
+ if(e.code==='Space'){e.preventDefault();play()}else if(e.code==='ArrowLeft'||e.code==='ArrowRight'){e.preventDefault();seek(displayed+(e.code==='ArrowLeft'?-1:1))}});
+const start=db.clips.findIndex(q=>q.key===location.hash.slice(1));select(Math.max(start,0));tick();
+</script></body></html>

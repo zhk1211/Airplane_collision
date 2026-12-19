@@ -1,0 +1,14 @@
+{
+  "tag": "microtest74",
+  "signature": "d7f980f11114b5cf23ee3d2c6de32b6afa6c8932fd8915303e458030a7b0f6a8",
+  "frames": 40,
+  "objects": [
+    482,
+    499
+  ],
+  "polygons": [
+    189474,
+    244543
+  ],
+  "geometry_only": true
+}

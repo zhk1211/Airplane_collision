@@ -1,0 +1,26 @@
+{
+  "sources": {
+    "landing.cpp": "35a92808e13f19a852dce94f15c80147f23d36861805b5b64590e18706b19485",
+    "landing.py": "2a4da85dcc83472429fd77fb0392ceff9a178e8e59fd31d2ab70a42e33782230",
+    "solid.py": "b7216bf580c876e51a0a9223ebdcfc950ef5249fb9375122a663fde7a2ba2246",
+    "fallout.py": "4d516441e5ab18745e755528a5a7757866e00011f8d038d83e8980bf9d305723",
+    "crystal.py": "914e8e1ae73dbbe9f4cce83e0478de299c680ce1cf4d8fa37954b1a3f958690f",
+    "out/glazing/dice_precision/precision.glass": "e1aadebd5fa0a3b98c035218daf718a25067a85e5645c59b225645f2a337c69c"
+  },
+  "files": {
+    "precision": "c19857e803ae2b467acc15c27edafa94dfd08fd2a1deaed6377a4c2a0504da63"
+  },
+  "physical_ticks": 240,
+  "entries": 374623,
+  "wakes": 45962,
+  "falls": 13635,
+  "tested": 714561,
+  "peak_layers": 31,
+  "peak_ever_m": 0.27975,
+  "rms_horizontal_adjustment_m": 0.0370231929,
+  "peak_horizontal_adjustment_m": 0.0917827869,
+  "updates": 386229,
+  "entry_stream": "bb7654939e046e4d4504a1223615ad9feaacc5ad52899fe4f39ca25ffba4712a",
+  "support_checks": true,
+  "collision_checks": true
+}

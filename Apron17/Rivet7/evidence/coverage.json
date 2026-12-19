@@ -1,0 +1,28 @@
+{
+  "panel": 26,
+  "view": "RA",
+  "frames": 240,
+  "geometry_only": true,
+  "vertical_intervals": 4320,
+  "grid_shape": [
+    240,
+    2,
+    216,
+    384
+  ],
+  "grid_sha": "bfc6f5490eb1016e932725d29ed1a59ac2f328efd27d591608239e85ac5edc79",
+  "max_bin_rounding_delta": 6.540675769606263e-06,
+  "max_gate_fraction_change_on_refinement": 2.8583872234255736e-05,
+  "commands": "python3 -B coverage.py",
+  "trace": "c6381368d5247bb667d5fda395fd4e2c6fda6dcbd182fbbbd8311004f1166207",
+  "sources": {
+    "coverage.py": "99441e91623fcce3a671b8c62550add4e046aa5605bc0594529b387df90e7151",
+    "union.cpp": "f9d36c9a9e8cf9736e29b59c0c177bdc6d074fa8969440244b8eee3e7281370c",
+    "slab.py": "caf1ee3b8a646422db4bbc1db05db0a76305d30fdf53bce02f5d4cfaa8b82bcd",
+    "solid.py": "b7216bf580c876e51a0a9223ebdcfc950ef5249fb9375122a663fde7a2ba2246",
+    "crystal.py": "914e8e1ae73dbbe9f4cce83e0478de299c680ce1cf4d8fa37954b1a3f958690f",
+    "angles.py": "1e441570677dfb5f60e3371818f287bf3435d3d8b6ad846b7731d39e7fe962de",
+    "plan_shots.py": "2bac0901e0784e9db1dac2971d7f1d3434fb7c5b8fe0d41ef277505088dd4223"
+  },
+  "measurements_sha": "f9a22c32474adf5ba78a8cc08b6a7edf07e3bd3d8b07a5584b89e913f114cb7a"
+}

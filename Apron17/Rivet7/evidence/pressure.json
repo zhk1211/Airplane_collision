@@ -1,0 +1,55 @@
+{
+  "sha256": "a9c0762ce3194cfafad338493517910db331f0955c1c9ff1510bc089d187a337",
+  "track_hash": "3abaaa65f9257c2fd3cdbb1cb9c961af6a31bea67f46e3b299edcd3e1214d857",
+  "contacts": 25895,
+  "first_time": 0.2004166666666679,
+  "residual": 1.2732925824820995e-11,
+  "net_y": 409069.2752827368,
+  "contributors": {
+    "roof": {
+      "records": 432,
+      "net_y": 1487.4192788050882,
+      "normal_sum": 10239.932989387757,
+      "first": 277,
+      "last": 329,
+      "peak_frame": 304,
+      "peak_frame_J": 266.5518129291759
+    },
+    "column": {
+      "records": 21421,
+      "net_y": 271802.2314750632,
+      "normal_sum": 569232.1363184571,
+      "first": 97,
+      "last": 329,
+      "peak_frame": 241,
+      "peak_frame_J": 13304.292277088362
+    },
+    "girder": {
+      "records": 2650,
+      "net_y": 21130.69320245259,
+      "normal_sum": 36730.21506357523,
+      "first": 109,
+      "last": 328,
+      "peak_frame": 246,
+      "peak_frame_J": 2339.145909438446
+    },
+    "side_door": {
+      "records": 1392,
+      "net_y": 114648.93132641594,
+      "normal_sum": 130576.14546328546,
+      "first": 241,
+      "last": 329,
+      "peak_frame": 277,
+      "peak_frame_J": 24793.664175588667
+    }
+  },
+  "aft_19m": {
+    "records": 18070,
+    "net_y": 359516.28793876973,
+    "normal_sum": 653982.0176551472,
+    "first": 233,
+    "last": 329,
+    "peak_frame": 277,
+    "peak_frame_J": 25126.621880515308
+  }
+}

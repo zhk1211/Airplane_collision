@@ -1,0 +1,14 @@
+{
+  "tag": "slow75",
+  "signature": "ea5541e4e4f545932b1ad534c53bfe4d9a8e40c50f711be51ad99454d46e6243",
+  "frames": 240,
+  "objects": [
+    482,
+    505
+  ],
+  "polygons": [
+    189474,
+    717297
+  ],
+  "geometry_only": true
+}

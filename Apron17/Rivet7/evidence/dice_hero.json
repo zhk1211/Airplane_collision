@@ -1,0 +1,85 @@
+{
+  "inputs": {
+    "glass.cpp": "fc02c50a9374b0468e7bcd55a7f7e00f2fb38a4c1c35092ac412dccb15f1a7b4",
+    "aircraft.hpp": "168e9e2426bd217743cbd1dced5715235ef589c37e50350d059b74cfddbb2372",
+    "math.hpp": "66a6496a6a1f3343b8f5c76fd72f76349cf9cba0cd8f300dadba41cbaa4a6dd9",
+    "glazing.py": "11c0200de8350fac8b82e345401823ec3c3a4dccbf78289029e4c71c55965d6a",
+    "out/trials/hero.bin": "3abaaa65f9257c2fd3cdbb1cb9c961af6a31bea67f46e3b299edcd3e1214d857",
+    "out/trials/c05.bin": "7d5ab3987591fe3d36244e42363e590463bf97f6bca3f8bde9930def1b87cc31",
+    "aft.cpp": "166bd20045507bec4a75c5ae7f5b272a9adcd19c8eeb020578ab5519478daf05",
+    "evidence/glass_hero_full.csv": "982330896ae37990781bb27373c876927fd4cd857d1f22f6a83703e30930d3db",
+    "dice.py": "fd47d844f429d6f9c7d4114bc754c06e491064ee36d959a003be7f4c449b44b5",
+    "dice.cpp": "8093fce948cb6afdc29890829961163dc75ca8e1017a09ba10208574f72e420a"
+  },
+  "runs": {
+    "network": {
+      "per_pane": 2576,
+      "total": 103040,
+      "links": 251713,
+      "load_failures": 98603,
+      "relaxation": 153110,
+      "rim_pullouts": 8781,
+      "craft_contacts": 2262417,
+      "steel_contacts": 85777,
+      "floor_contacts": 7711788,
+      "velocity_caps": 0,
+      "impacts": 1030070,
+      "reawakenings": 8792,
+      "released": 103040,
+      "intrusion_count": 0,
+      "below_ground": 0,
+      "min_proxy_clearance": 0.0040000013536732,
+      "max_depth": 0.0,
+      "min_floor_clearance": 0.002,
+      "max_speed": 26.016922948629,
+      "area_error_m2": 3.0198066269804e-14,
+      "cpu_elapsed_s": 4.594,
+      "hold_ms_p10_50_90": [
+        63.333,
+        130.0,
+        216.667
+      ],
+      "sleeping_at_end": 58151,
+      "max_airborne": 72650,
+      "max_seated_broken": 32397,
+      "adjacent_centres_mm_after_50ms_p50_90_99": [
+        65.541,
+        122.736,
+        568.07
+      ],
+      "pairs": 202000,
+      "sample_diameter_mm_p05_50_95": [
+        6.718,
+        12.025,
+        30.329
+      ],
+      "max_sample_diameter_mm": 54.858725517988205
+    }
+  },
+  "format": "interlock1",
+  "logs": {
+    "dice_hero_full.csv": "46ec000ce3720a4347491a66f85261153cf269851ba628e0e21ba800b3319a86"
+  },
+  "files": {
+    "hero": {
+      "sha": "87e2af3bfa98e75bfd9cb9c18a76d09f1e9bfffa2cebd20f6d49faca258024e7",
+      "mb": 90.942,
+      "packets": 103040,
+      "peak_airborne": 72650,
+      "peak_cohesive": 30573,
+      "taps": 458330,
+      "panes": 40,
+      "last_airborne": 44889
+    },
+    "c05": {
+      "sha": "a2f43c2834992192c9ec3fed8b6402ac9f11395c0db0a5b95ee02a99ce5d43a7",
+      "mb": 47.467,
+      "packets": 103040,
+      "peak_airborne": 72252,
+      "peak_cohesive": 32397,
+      "taps": 17202,
+      "panes": 29,
+      "last_airborne": 72252
+    }
+  }
+}

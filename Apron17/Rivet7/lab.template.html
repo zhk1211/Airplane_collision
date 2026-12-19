@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rivet 7 · 碰撞实验室</title>
+<style>
+:root{color-scheme:dark;--bg:#0e1419;--panel:#151e25;--mint:#69dfd5;--grey:#9aaeb8;--gold:#ffbc77;--border:#2b3840;--blue:#8ebee6}
+*{box-sizing:border-box}body{margin:0;color:#e3edf2;background:var(--bg);font:15px/1.6 "PingFang SC","Microsoft YaHei",sans-serif}main{max-width:1390px;padding:27px 38px 70px;margin:auto}strong,h1,h2{font-weight:600}h1{font-size:clamp(23px,2.4vw,36px);line-height:1.26;margin:10px 0 9px}h2{font-size:18px;margin:0}p{margin:.5em 0}.eyebrow,.mono,.stat b,small,time,td{font-variant-numeric:tabular-nums;font-family:"SFMono-Regular",Consolas,ui-monospace,monospace}.eyebrow{font-size:12px;letter-spacing:.13em;color:var(--mint)}small,time{color:var(--grey);font-size:12px}.mute{color:var(--grey)}.bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.layout{margin-top:22px;display:grid;grid-template-columns: minmax(0,1fr) 294px;gap:16px}.box{border:1px solid var(--border);background:var(--panel);border-radius:11px;overflow:hidden}.inset{padding:18px 20px}button,select{font:inherit;font-size:13px;border:1px solid #3b505b;padding:7px 12px;border-radius:6px;color:#dfe8ed;background:#19262e;cursor:pointer}button:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}button:hover,select:hover{border-color:var(--mint)}.on,#play{background:var(--mint);border-color:var(--mint);color:#0e211e;font-weight:600}button[disabled]{opacity:.5;cursor:progress}.tools{display:flex;gap:6px;flex-wrap:wrap}.viewer{position:relative;background:#0d161c;overflow:hidden;min-height:180px}.viewer canvas{display:block;width:100%;aspect-ratio:1.87;touch-action:none;cursor:grab}.viewer canvas:active{cursor:grabbing}.viewer .tag{position:absolute;left:17px;top:15px;pointer-events:none;color:#b9c9d2;font-size:12px}.trace{margin-top:16px}.trace canvas{width:100%;height:217px;display:block;cursor:crosshair}.legend{display:flex;align-items:center;gap:15px;flex-wrap:wrap;font-size:12px;color:#c1cfd6}.legend i{display:inline-block;width:11px;height:5px;margin-right:5px;border-radius:2px;vertical-align:middle}.scrub{flex:1;min-width:100px;accent-color:var(--mint);cursor:pointer}#seekbar{display:flex;align-items:center;gap:11px;border-top:1px solid var(--border);padding:11px 17px}.stats{display:grid;grid-template-columns:repeat(4,1fr);margin-top:19px;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}.stat{padding:14px 0 14px 21px;border-left:1px solid var(--border)}.stat:first-child{padding-left:0;border-left:none}.stat b{font-size:clamp(19px,2.3vw,30px);display:block;font-weight:500;line-height:1.35}.stat small{letter-spacing:0}.mint{color:var(--mint)}.gold{color:var(--gold)}.events{height:clamp(410px,37vw,535px);overflow-y:auto;scrollbar-width:thin;padding:6px 12px 12px}.events button{display:grid;grid-template-columns:49px auto;width:100%;gap:7px;text-align:left;background:transparent;border-color:transparent;padding:9px 5px;color:#bed0dc;line-height:1.5}.events button+button{border-top-color:#23333c}.events button:hover,.events button.here{color:white;background:#20313b;border-color:#41616a}.events button span{font-size:11px;color:#8da5b3}.events button.here time{color:var(--mint)}.events button strong{font-weight:500}.events .break{color:var(--gold)}.caption{border-bottom:1px solid var(--border)}.action{margin:14px auto}.hint{font-size:13px;color:var(--grey);line-height:1.7}.scroll{overflow-x:auto}table{width:100%;min-width:800px;border-collapse:collapse;font-size:13px}th,td{text-align:right;border-top:1px solid var(--border);padding:9px 12px;white-space:nowrap}th:first-child,td:first-child{text-align:left;font-family:inherit}th{font-weight:500;color:var(--grey)}tr.active td{color:var(--gold);background:#262a2b}tr.base td{color:var(--mint);background:#193433}tbody tr{cursor:pointer}tbody tr:hover{background:#223039}summary{cursor:pointer}details{margin-top:16px}.text{max-width:78em;font-size:14px;color:#bed0d9}.notes{display:grid;gap:16px;grid-template-columns:1fr 1fr}.foot{margin-top:24px;color:var(--grey);font-size:12px}
+@media(max-width:980px){main{padding:21px 16px}.layout{grid-template-columns:1fr}.events{height:220px}.notes{grid-template-columns:1fr}.inset{padding:14px}.viewer canvas{aspect-ratio:1.47}}@media(max-width:600px){.stat{padding-left:9px}.stats{grid-template-columns:repeat(2,1fr)}.stat:nth-child(3){padding-left:0;border:0}.viewer canvas{aspect-ratio:1.18}#seekbar{gap:7px;padding:9px}small,time{font-size:11px}.tools button{padding:5px 8px}#seekbar #prev,#seekbar #next{display:none}.legend{gap:8px}.bar{gap:10px}}
+#projection{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
+#projection .hint{margin:0;flex:1;min-width:215px}
+#projection button.on{color:var(--mint);border-color:#44716e}
+#projection button:disabled{opacity:.55}
+#loads{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-top:12px}
+#loads[hidden]{display:none}
+#loads .meter{height:4px;background:#283b44;margin:7px 0}
+#loads .meter div{height:100%;max-width:100%}
+#loads .unit{font-size:12px;font-variant-numeric:tabular-nums;color:#c5d5db}
+@media(max-width:600px){#loads{grid-template-columns:repeat(2,1fr)}}
+.secondary{display:grid;grid-template-columns:1fr 1.15fr;gap:16px;margin-top:16px}
+#windowmap{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:17px 0}
+#windowmap button{font:12px/1.1 ui-monospace,monospace;font-variant-numeric:tabular-nums;padding:7px 0;border-color:transparent;border-radius:4px}
+#windowmap button:focus-visible,#windowmap button:hover{border-color:white}
+#windowmap .hit{color:var(--gold);background:#453327}
+#windowmap .rack{color:#86d9ec;background:#23414d}
+#windowmap .warp{color:#c3a9ed;background:#3a334a}
+#windowmap .current{outline:2px solid #fff}
+#windowmap .intact{background:#27423f;color:#b1e6d9}
+#windowmap .inert{cursor:default}
+#paneStats{font-size:13px;font-variant-numeric:tabular-nums}
+#paneStats strong{font-weight:600;color:var(--mint)}
+#details{line-height:1.75;color:#b5cbd6;margin-top:14px}
+#details .readout{display:grid;grid-template-columns:1fr auto;gap:3px 22px;align-items:baseline}
+#details .readout b{font:15px/1.6 ui-monospace,monospace;color:#e5efee}
+#details .gauge{background:#273640;height:4px;width:100%;margin:7px 0 12px}
+#details .gauge i{display:block;height:4px;background:var(--gold)}
+#seat{margin-top:14px;font-size:13px;border-top:1px solid var(--border);padding-top:10px}
+#projection button.on{background:#234643!important;color:#9aeee6}
+button:disabled{cursor:not-allowed}
+[hidden]{display:none!important}
+#glassinfo{display:flex;align-items:center;gap:11px;justify-content:space-between;margin-top:15px}
+#glassinfo .hint{flex:1}
+#budget canvas{display:block;width:100%;height:203px;touch-action:pan-y;cursor:crosshair}
+#budget .legend b{font-weight:500;font-variant-numeric:tabular-nums}
+#budget .legend span{white-space:nowrap}
+#budgetHead{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+#volRead{font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.ledger{border-top:1px solid var(--border);padding-top:13px;margin-top:8px}
+#aperture{scroll-margin:15px}
+#spotlight{margin-top:9px;color:var(--mint);border-color:#3a7776}
+.gatePair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:12px 0}
+.gatePane{min-width:0;background:#0b141a;border-radius:6px;overflow:hidden}
+.gatePane .bar{padding:9px 14px;gap:4px 12px;font-variant-numeric:tabular-nums}
+.gatePane canvas{height:auto;aspect-ratio:16/9;cursor:default}
+.gatePane b{font:500 17px/1.5 ui-monospace,monospace}
+#gateInfo{margin:8px 0 2px;font-size:14px;font-variant-numeric:tabular-nums;color:#c2d7de}
+#gateTime{font-size:13px;letter-spacing:0}
+#gateSeek{width:100%;margin:2px 0 0}
+#gchart{touch-action:pan-y;height:151px}
+.gateTicks{display:flex;align-items:center;gap:9px}
+#gatePlay{min-width:64px}
+#optics{scroll-margin:15px}
+main>section:first-child+header{margin-top:26px}
+#optics .optRow{display:grid;grid-template-columns:1.62fr 1fr;gap:18px;margin:16px 0 0}
+#optics .optFrame{aspect-ratio:16/9;position:relative;overflow:hidden;border-radius:7px;background:#0b1318;isolation:isolate}
+#optics img{position:absolute;width:400%;height:800%;display:block;max-width:none;pointer-events:none;user-select:none}
+#optics #optLayer{position:absolute;inset:0;clip-path:inset(0 50% 0 0)}
+#optics #optBar{position:absolute;left:50%;top:0;bottom:0;width:2px;background:#ecffff;box-shadow:0 0 6px #1118;pointer-events:none}
+#optics #optBar:before{content:'‹ ›';position:absolute;top:50%;left:1px;transform:translate(-50%,-50%);width:33px;border-radius:40px;text-align:center;background:#e7fbff;color:#0c1a23;font-size:20px;font-weight:bold}
+#optics #optWipe{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+#optics #optView:focus-within{outline:2px solid var(--gold);outline-offset:2px}
+#optics .optLabels{font-size:14px;font-variant-numeric:tabular-nums;margin:8px 0}
+#optics #optCaption{font-size:14px;color:#cadbe1;margin-top:12px}
+#optics .optButtons{display:flex;gap:6px;flex-wrap:wrap;margin-top:13px}
+#optics .optButtons button{font-family:ui-monospace,monospace}
+#optics .optStat{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:9px}
+#optics .optStat div{display:grid;gap:3px;font-size:13px}
+#optics .optStat b{font:500 22px/1.5 ui-monospace,monospace}
+#optics .optStat i{display:block;width:100%;height:4px;background:#30414b}
+#optics .optStat em{display:block;height:100%;background:currentColor}
+#optics .optCap{margin:5px 0 8px;color:var(--grey);font-size:13px}
+@media(max-width:800px){
+ #optics .optRow{grid-template-columns:1fr;gap:8px}
+ #optics .optButtons{display:grid;grid-template-columns:repeat(4,1fr)}
+ #optics .optButtons button{padding-inline:3px}
+ #optics #optLocator{max-width:370px}
+}
+@media(max-width:600px){.gatePair{gap:7px}.gatePane .bar{padding:6px 8px;font-size:12px}.gatePane b{font-size:12px}#gateInfo{font-size:12px}.gateTicks{gap:5px}}
+@media(max-width:850px){.secondary{grid-template-columns:1fr}#windowmap button{font-size:11px}}
+</style>
+</head>
+<body><main>
+<header class="bar"><div><div class="eyebrow">APRON 17 &nbsp; / &nbsp; RIVET 7 &nbsp; · &nbsp; STRUCTURAL STUDY</div><h1>一根钢柱是怎样断开的？</h1><p class="mute">9 根连续柱、40 根横梁、40 块玻璃。沿着受力路径，从机鼻追到屋盖。</p></div><div><span class="eyebrow" id="ready">READING CACHE</span><br><small>F090 — F329 &nbsp; / &nbsp; 30 FPS</small><br><button id="spotlight">追踪 26 号窗 · 玻璃为什么缩水？ ↓</button></div></header>
+<section class="stats">
+<div class="stat"><small>机头纵向位置 · m</small><b id="nose">—</b></div>
+<div class="stat"><small>飞机速度 · m/s</small><b id="speed">—</b></div>
+<div class="stat"><small>柱身断口 · 处</small><b id="cuts" class="gold">—</b></div>
+<div class="stat"><small>仅一端挂住 · 根</small><b id="hanging" class="mint">—</b></div>
+</section>
+<div class="layout"><section class="box">
+<div class="inset bar"><div class="tools" id="cases"><button class="on" data-sim="hero">基准 · 独立失效</button><button data-sim="precision">改进 · 断面接触</button><button data-sim="intact">关闭柱身断裂</button><button data-sim="splice">反例：连带断柱</button></div>
+<div class="tools"><button id="reset">斜视</button><button id="front">正视</button><button id="side">侧视</button><button id="roof">屋盖：开</button></div></div>
+<div class="viewer"><canvas id="structure" aria-label="可旋转查看的钢结构中心线数据，滚轮缩放"></canvas><div class="tag mono" id="viewlabel"> </div></div>
+<div id="seekbar"><button id="play" disabled>播放</button><button id="prev" aria-label="上一帧">‹</button><input id="seek" class="scrub" aria-label="时间轴" type="range" min="90" max="329" value="125"><button id="next" aria-label="下一帧">›</button><time id="clock">F125</time>
+<select id="rate" aria-label="回放速度"><option value=".25">0.25×</option><option value=".5" selected>0.5×</option><option value="1">1×</option></select></div>
+<div class="inset"><div class="legend"><span><i style="background:#b3d4df"></i>连续柱</span><span><i style="background:#69dfd5"></i>横梁</span><span><i style="background:#ffbc77"></i>单端悬挂</span><span><i style="background:#ff7566"></i>柱截面分离</span><span><i style="background:#698397"></i>屋盖和机身参考线</span></div>
+<p class="hint">拖拽旋转，滚轮缩放，方向键逐帧，空格播放。机身为定位轮廓，不是接触表面。双端脱落的横梁为灰色。</p>
+<div id="projection"><button id="sections" aria-pressed="false">截面方向</button><button id="probes" aria-pressed="false">接触冲量</button><button id="glass" aria-pressed="false">玻璃</button><button id="focus">中柱近景</button><p class="hint" id="extra">放大观察中柱断口，或挑选上方视角恢复全景。</p></div>
+<div id="loads" hidden></div></div>
+</section>
+<aside class="box"><div class="inset caption"><div class="bar"><h2>失效记录</h2><small id="eventSource">基准 · 独立失效</small></div><p class="hint">点击事件定位，坐标单位为米。</p>
+<div class="tools" id="filters"><button class="on" data-filter="key">关键</button><button data-filter="section">柱身</button><button data-filter="all">全部</button></div></div>
+<div id="events" class="events"></div></aside></div>
+<div class="secondary"><section class="box inset">
+<div class="bar"><h2>C05 中柱 · 两个截面</h2><button id="plate">跳至梁端松脱</button></div>
+<p class="hint">下图读数来自物理缓存。高度是变形前的标高，扭转角先扣除了弯曲转向。</p>
+<div id="details"></div><div id="seat"></div>
+</section>
+<section class="box inset"><div class="bar"><h2>玻璃从哪里开始破？</h2><small id="paneTrack"></small></div>
+<div id="noGlass" hidden><p>此对照只记录钢结构。请切换到基准或断面接触组查看玻璃。</p></div>
+<div id="paneBody">
+<div id="windowmap" aria-label="玻璃立面各分格起裂帧"></div>
+<div class="legend"><span><i style="background:#91d6bb"></i>完整</span><span><i style="background:#ffbc77"></i>机体直接接触</span><span><i style="background:#86d9ec"></i>框架错动</span><span><i style="background:#c3a9ed"></i>面外变形</span></div>
+<p class="hint">按初始位置排列。数字为首次起裂帧，选格子跳转。每格下缘表示已脱落的面积占比。起裂和脱落是两个时刻。</p>
+<div id="paneStats"></div>
+<div id="grainT" class="hint" style="margin-top:12px"></div></div></section></div>
+<section class="box inset trace" id="budget">
+<div class="bar"><div id="budgetHead"><h2>碎掉的玻璃去了哪里？</h2><small id="volFrame"></small></div>
+<div class="tools"><button id="v1">机鼻穿过</button><button id="v2">首批落地</button><button id="v3">发动机到达</button><button id="v4">看片末</button></div></div>
+<p class="hint">色带为新版四种状态的实体体积，橙线为旧版的全部玻璃。点图可定位。读数来自逐帧封闭网格积分，包含画外物体，不计空气或尘埃。</p>
+<div id="volRead"></div>
+<canvas id="vchart" aria-label="新旧玻璃体积和状态分布"></canvas>
+<div id="stateLegend" class="legend"></div>
+<div class="ledger"><small>单格追踪 &nbsp; / &nbsp; 在上方立面图选一格</small>
+<div class="bar"><p id="paneFate"></p><div class="tools"><button id="followPane">跳到半数脱落</button><button id="focusGate">对比 26 号窗投影</button></div></div></div>
+</section>
+<section class="box inset trace" id="aperture" hidden>
+<div class="bar"><div><div class="eyebrow">26 &nbsp; / &nbsp; RA · 第 6 跨，第 2 层</div><h2>一格玻璃，为什么碎完像消失了？</h2></div><time id="gateTime"></time></div>
+<p class="hint">只取同一格玻璃，使用相同的断面接触轨迹和跟拍机位。百分比是玻璃投影占整幅画面的比例，重叠只算一次。升数包括画外玻璃。</p>
+<div class="gatePair">
+<div class="gatePane"><div class="bar gold"><span>旧版 · 每簇一粒</span><b id="gOld"></b></div><canvas id="priorMask" width="384" height="216" aria-label="旧版单粒代理覆盖范围"></canvas></div>
+<div class="gatePane"><div class="bar mint"><span>新版 · 保留整簇体积</span><b id="gNew"></b></div><canvas id="packedMask" width="384" height="216" aria-label="新版实体碎粒覆盖范围"></canvas></div>
+</div>
+<div class="gateTicks"><button id="gatePlay" disabled>播放</button><input id="gateSeek" class="scrub" aria-label="单格追踪时间轴" type="range" min="90" max="329" value="140"><button id="gatePrev" aria-label="上一帧">‹</button><button id="gateNext" aria-label="下一帧">›</button></div>
+<p id="gateInfo"></p>
+<div class="bar" style="margin-top:12px"><div class="legend"><span><i style="background:#ffbc77"></i>旧版投影</span><span><i style="background:#69dfd5"></i>新版投影</span></div>
+<div class="tools"><button id="g112">碎前</button><button id="g113">起裂</button><button id="g140">刚脱框</button><button id="g190">下落</button><button id="g227">过半落稳</button><button id="g267">镜头移开</button></div></div>
+<canvas id="gchart" aria-label="碎裂前后画幅覆盖率，点击跳转"></canvas>
+<p class="hint">上图只比较几何形状，不考虑外物遮挡、玻璃透光、高光或运动模糊。F140 时未落稳且全部质心都在画内，最容易分辨缩量。F267 时镜头已经移开，投影变小不代表玻璃消失。</p>
+<button id="gateToLight">查看同一格的材质对照 ↓</button>
+</section>
+<section class="box inset trace" id="optics">
+<div class="bar"><div><div class="eyebrow">26 &nbsp; / &nbsp; RA · 同帧材质对照</div><h2>玻璃还在，为什么机身前只看见一点白光？</h2></div><time id="optTime"></time></div>
+<p class="hint">拖动白线，比较同一时刻的两种玻璃。这里只列出做过三次渲染的 8 个时刻，与连续时间轴分开。只有第 26 号窗改变材质。</p>
+<div class="optButtons" id="optButtons"></div>
+<div class="optRow"><div>
+<div class="bar optLabels"><span class="gold" id="optLeft">左 · 薄片近似</span><span class="mint">右 · 加入有限折射</span></div>
+<div class="optFrame" id="optView">
+<img id="optAfter" alt="单窗加入有限折射">
+<div id="optLayer"><img id="optBefore" alt="单窗薄片近似或背景对照"></div><div id="optBar"></div>
+<input id="optWipe" type="range" min="0" max="100" value="50" aria-label="左右拖动对比玻璃材质，左侧图像占比">
+</div>
+<div class="bar optLabels"><button id="optRef" aria-pressed="false">左侧改为透明背景</button><button id="optGate">查看此帧实体体积</button></div>
+<p id="optCaption"></p>
+</div><div>
+<div class="optCap">原画位置 · 青框为对照区域</div>
+<div class="optFrame" id="optLocator"><img id="optFull" alt="画幅中局部放大的位置"></div>
+<div class="optCap">与透明对照的亮度差超过 12 / 255 的比例</div>
+<div class="optStat"><div class="gold">薄片近似<b id="optFlat"></b><i><em id="optFlatBar"></em></i></div><div class="mint">有限折射<b id="optReal"></b><i><em id="optRealBar"></em></i></div></div>
+<p class="hint">按该窗在全画幅中的投影覆盖率加权。指标不等于人眼辨识率，不是玻璃体积。压缩、遮挡、采样和景深都会影响读数。</p>
+</div></div>
+</section>
+<section class="box trace inset"><div class="bar"><h2>用同一把尺子比较</h2><div class="tools"><select id="measure" aria-label="数据指标"><option value="1">纵向速度 (m/s)</option><option value="2">每帧净冲量 (kN·s)</option><option value="3">掉端数</option><option value="4">单挂梁数</option><option value="5">自由横梁数</option><option value="6">柱身断口数</option><option value="7">中央檐口高度 (m)</option><option value="8">柱节点最大位移 (m)</option></select>
+<select id="compare" aria-label="对照组"></select></div></div>
+<canvas id="chart" aria-label="逐帧对照折线图，单击改变检查帧"></canvas>
+<div class="bar"><div class="legend" id="values"></div><small id="seconds"></small></div></section>
+<section class="box trace"><div class="bar inset"><h2>11 组基础实验 + 连接反例 + 断面接触</h2><small>点选行切换曲线 · 末帧汇总</small></div><div class="scroll"><table><thead><tr><th>变化</th><th>柱断口</th><th>掉端</th><th>单挂</th><th>冲量 kN·s</th><th>末速 m/s</th><th>钢杆重叠 mm</th><th>求解 s</th></tr></thead><tbody id="results"></tbody></table></div></section>
+<div class="notes"><details class="box inset" open><summary>看哪些变化？</summary><div class="text"><p>基准组先看 F125：中央柱 C05 在初始标高 5.84 m 处断开，这里没有横梁接头。向前退几帧，可看见材料先在局部发生不可逆弯折。再到 F141 看旁边一根受挤压的柱子。F242 后发动机和机翼把碰撞区向两侧扩展。</p><p>切到「关闭柱身断裂」：夹板仍然可以掉，柱子仍然可以弯。切到「反例」：只要一侧横梁端脱开，就强制同层柱身也断。23 处断口中有 20 处由这条人为规则触发。改进组在 F134 才出现第一个断口，F204 才轮到基准组的首断截面。曲线始终与基准组比较。</p></div></details>
+<details class="box inset" open><summary>如何理解这些数值？</summary><div class="text"><p>剪辑共 8 秒，对应物理时间约 3.307 秒。F96 后每个物理秒记录 75 帧，按 30 fps 播放。接触事件、冲量及结构状态均来自缓存。时间曲线的横轴为输出帧。</p><p>这不是工程测力。机体只允许纵向平移，接触和截面做了降维近似，支座与断裂参数没有实测标定。玻璃由框架变形和碰撞驱动，不反作用于钢架或机速。截面判据、材料试件和误差见同目录 Methods.md、Review.md 、Glazing.md 和 Tempered.md。</p></div></details></div>
+<div class="foot mono">R7 &nbsp; / &nbsp; OFFLINE &nbsp; · &nbsp; S.I. UNITS &nbsp; · &nbsp; NO EXTERNAL ASSETS</div>
+</main>
+<script id="data" type="application/json">%%DATA%%</script>
+<script>
+'use strict';
+const db=JSON.parse(document.getElementById('data').textContent), $=k=>document.getElementById(k);
+let frame=125, yaw=.61, pitch=.264, zoom=1, roof=true, track='hero', comparison='intact', playing=false, loaded={}, activeFilter='key', origin=0;
+let sections=false, probes=false, focused=false, glazing=false, anchor=null;
+const hasLoads=()=>Boolean(db.contacts[track]);
+const names={hero:'基准 · 独立失效',precision:'改进 · 断面接触',splice:'连带断柱',intact:'不断柱'};
+const parts=['立柱','横梁','侧门','屋盖'],paints=['#ffb566','#91ceff','#eb83b1','#b09af8'];
+const buckets=parts.map((part,k)=>{let item=document.createElement('div');item.innerHTML='<small style="color:'+paints[k]+'">'+part+'</small><div class="meter"><div style="background:'+paints[k]+'"></div></div><div class="unit"></div>';$('loads').append(item);return item});
+const clock=()=>Math.min(.2,(frame-90)/30)+Math.max(0,frame-96)/75;
+function context(id){
+ const c=$(id),r=c.getBoundingClientRect(),D=Math.min(2,window.devicePixelRatio||1),w=r.width,h=r.height;
+ if(c.width!==Math.round(w*D)||c.height!==Math.round(h*D)){c.width=Math.round(w*D);c.height=Math.round(h*D)}
+ const ctx=c.getContext('2d');ctx.setTransform(D,0,0,D,0,0);ctx.clearRect(0,0,w,h);
+ return {ctx,w,h};
+}
+async function inflate(enc){
+ const bin=Uint8Array.from(atob(enc),c=>c.charCodeAt(0));
+ const s=new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'));
+ return new Uint8Array(await new Response(s).arrayBuffer())
+}
+async function loadTrack(k){
+ const a=db.tracks[k], [p,d,j,r]=await Promise.all([a.pos,a.damage,a.joints,a.axis].map(inflate));
+ const stride=1125*12;
+ if(p.length!==240*stride||d.length!==240*540||j.length!==240*96)throw Error('cache mismatch');
+ for(let i=stride;i<p.length;i++)p[i]+=p[i-stride];
+ if(r.length!==240*940*3)throw Error('director mismatch');
+ const glass=db.glass[k];
+ const specks=glass?new Int16Array((await inflate(glass.pos)).buffer):null;
+ if(glass&&specks.length!==glass.heads[240]*3)throw Error('particle clock');
+ return {xyz:new Int16Array(p.buffer),D:d,joins:j,ys:a.y,axis:new Int8Array(r.buffer),specks};
+}
+function draw(){
+ if(!loaded[track])return;
+ const {ctx,w,h}=context('structure'),n=frame-90,state=loaded[track],S=Math.min(w/36,h/23.5)*zoom;
+ const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ const origin0=focused?(anchor||[-1.64,3.38,4.59]):[0,4,8.45];
+ const px=(x,y,z)=>{x-=origin0[0];let a=y-origin0[1],b=z-origin0[2],q=x*sy+a*cy;return [w*.5+(x*cy-a*sy)*S,h*.5-(b*cp-q*sp)*S,q*cp+b*sp]};
+ const line=(a,b,c,width)=>{ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineWidth=width;ctx.strokeStyle=c;ctx.stroke()};
+ const dot=(a,r,c)=>{ctx.beginPath();ctx.arc(a[0],a[1],r,0,Math.PI*2);ctx.fillStyle=c;ctx.fill()};
+ for(let x=-15;x<=15;x+=3)line(px(x,-5,0),px(x,19,0),'#1c3039',1);
+ for(let y=-5;y<=19;y+=3)line(px(-15,y,0),px(15,y,0),'#1c3039',1);
+ const Y=state.ys[n],st=[[0,.025,5.84,5.91],[.65,1.54,4.56,7.05],[1.45,2.18,3.99,7.48],[2.6,2.68,3.46,7.92],[4.7,3.14,2.9,9.65],[7.6,3.25,2.75,10.34],[11,3.25,2.75,10.32],[16,3.25,2.75,9.56],[21,3.25,2.75,9.25],[28,3.25,2.75,9.25],[36,3.25,2.75,9.25],[40,3.25,2.75,9.25]];
+ let last=[];
+ for(const [a,rad,lo,hi] of st){let ring=[];for(let i=0;i<=36;i++){
+   let c=Math.cos(i*Math.PI/18),s=Math.sin(i*Math.PI/18),mid=a<2?(lo+hi)/2:6;
+   let v=px(.44+rad*s,Y-a,mid+(c>0?hi-mid:mid-lo)*c);ring.push(v);
+   if(i>0)line(v,ring[i-1],'#43617575',.9);
+   if(last.length&&i%3===0)line(last[i],v,'#597b9299',.93)
+ }last=ring}
+ for(let s of [-1,1]){
+   line(px(.44+2*s,Y-19.78,4.45),px(.44+s*22,Y-31.58,5.59),'#56758b99',2.2);
+   for(let x of [10.5,19]){
+     const z=x<12?2.45:3.18;let a=x<12?21:26;
+     for(let i=0;i<32;i++){
+       let v=t=>px(.44+s*x+1.54*Math.cos(t*.19635),Y-a,z+1.54*Math.sin(t*.19635));
+       line(v(i),v(i+1),'#587589',1.22)
+     }
+   }
+ }
+ if(glazing&&db.glass[track]){
+   const g=db.glass[track];
+   for(const pane of g.panes[n]){
+     ctx.beginPath();for(const vertex of pane){let q=px(...vertex);ctx.lineTo(q[0],q[1])}
+     ctx.closePath();ctx.fillStyle='#56cad535';ctx.fill();ctx.strokeStyle='#68c9ce87';ctx.lineWidth=1;ctx.stroke()
+   }
+   const b=state.specks;
+   for(let j=g.heads[n]*3;j<g.heads[n+1]*3;j+=3){
+      let q=px(b[j]*.01,b[j+1]*.01,b[j+2]*.01);
+      const locked=j/3-g.heads[n]<g.held[n];
+      dot(q,zoom>1.8?1.8:1.22,locked?'#f5b46fcc':b[j+2]<10?'#90b8bf65':'#91e4fbc2')
+   }
+ }
+ const list=[],ends=[];
+ const coord=(i,j)=>{let k=(n*1125+i)*6+j*3;return [state.xyz[k]/800,state.xyz[k+1]/800+5,state.xyz[k+2]/800+8]};
+ const point=(i,j)=>px(...coord(i,j));
+ for(let i=0;i<1125;i++){
+   if(i>=940&&i<1101&&!roof)continue;
+   if(i>=1101&&!(probes&&hasLoads()))continue;
+   const a=point(i,0),b=point(i,1);let color='#b6d6df',thickness=.181;
+   if(i<540){
+      let D=state.D[n*540+i];
+      if(D===255){ends.push(a,point(i-1,1));color='#ff8066'}
+      else if(D>0){color='rgb('+Math.round(182+73*D/255)+','+Math.round(214-111*D/255)+','+Math.round(223-144*D/255)+')'}
+   }else if(i<940){
+      let k=n*96+2*Math.floor((i-540)/10),q=state.joins[k]+state.joins[k+1];
+      color=['#69dfd5','#ffbc77','#76909b'][q];thickness=.111
+   }else{color=i<1101?'#70899c':'#eb83b180';thickness=i<1101?.246:.088}
+   list.push([a,b,color,Math.max(1,S*thickness)])
+ }
+ list.sort((a,b)=>a[0][2]+a[1][2]-b[0][2]-b[1][2]);
+ ctx.lineCap='round';for(const l of list)line(...l);
+ if(sections){
+   // r is the actual material director. Orthogonalize once after 8-bit
+   // quantization, and use the measured segment tangent, never world up.
+   const norm=u=>{let m=Math.hypot(...u);return u.map(v=>v/m)};
+   const cross=(a,b)=>a.map((_,j)=>a[(j+1)%3]*b[(j+2)%3]-a[(j+2)%3]*b[(j+1)%3]);
+   for(let i=0;i<940;i++){
+     let h=i<540?i%60:(i-540)%10;
+     if(h%(zoom>2?3:6)!==1)continue;
+     let a=coord(i,0),b=coord(i,1),t=norm(b.map((v,j)=>v-a[j])),k=(n*940+i)*3;
+     let s=norm(cross(t,state.axis.slice(k,k+3))),r=norm(cross(s,t));
+     let w0=(i<540?.115:.0685)*2.1,h0=(i<540?.1585:.085)*2.1;
+     const v=(x,y)=>px(...a.map((v0,j)=>(v0+b[j])*.5+w0*x*r[j]+h0*y*s[j]));
+     line(v(0,1),v(0,-1),'#d0eced',1.25);
+     for(let q of [-1,1])line(v(-1,q),v(1,q),'#ffdf92',1.8);
+   }
+ }
+ if(probes&&hasLoads()){
+    const totals=[0,0,0,0];
+    for(let [k,x,y,z,normal,net] of db.contacts[track][n]){
+       const p=px(x+.44,y+Y,z),r=Math.min(16,1.8+Math.sqrt(normal)*.144);
+       totals[k]+=net;
+       dot(p,r+1.6,'#10151f9f');dot(p,r,paints[k]+'cf');dot(p,1.27,'#fff');
+    }
+    buckets.forEach((v,k)=>{
+       v.querySelector('.meter div').style.width=Math.min(100,Math.abs(totals[k])/250)+'%';
+       v.querySelector('.unit').textContent=(totals[k]/1000).toFixed(3)+' kN·s'
+    })
+ }
+ for(const p of ends){dot(p,4.4,'#211b1d');dot(p,3.05,'#ff7463')}
+ $('viewlabel').textContent='F'+String(frame).padStart(3,'0')+'   /   '+names[track];
+}
+function chart(){
+ const {ctx,w,h}=context('chart'),j=+$('measure').value;
+ const get=k=>db.ts[k].map(a=>a[j]*(j===2?.001:1)),a=get('hero'),b=get(comparison);
+ const lo=Math.min(...a,...b),hi=Math.max(...a,...b),mx=hi-lo||1.,x=i=>52+i*(w-72)/239,y=q=>h-29-(q-lo)*(h-55)/mx;
+ ctx.font='11px ui-monospace,monospace';ctx.fillStyle='#92aab6';
+ for(let i=0;i<=4;i++){
+    let q=lo+i*mx/4,v=y(q);
+    ctx.strokeStyle='#293941';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(52,v);ctx.lineTo(w-20,v);ctx.stroke();
+    ctx.fillText(q.toFixed(j===1?2:1),4,v+3)
+ }
+ for(let f of [90,125,177,242,279,329])ctx.fillText('F'+f,x(f-90)-14,h-7);
+ for(let [series,color] of [[b,'#ffbc77'],[a,'#69dfd5']]){
+    ctx.beginPath();ctx.lineWidth=1.96;ctx.strokeStyle=color;
+    series.forEach((v,i)=>ctx.lineTo(x(i),y(v)));ctx.stroke()
+ }
+ let index=frame-90;ctx.strokeStyle='#a5b8bf';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x(index),14);ctx.lineTo(x(index),h-26);ctx.stroke();
+ for(let [series,color] of [[b,'#ffbc77'],[a,'#69dfd5']]){
+    ctx.beginPath();ctx.arc(x(index),y(series[index]),3.92,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()
+ }
+ const fmt=v=>v.toFixed([3,4,5,6].includes(j)?0:3);
+ $('values').innerHTML='<span class="mint">基准组　'+fmt(a[index])+'</span><span class="gold">'+db.cases[comparison]+'　'+fmt(b[index])+'</span>';
+ $('seconds').textContent='物理 '+clock().toFixed(3)+' s　/　片中 '+((frame-90)/30).toFixed(3)+' s'
+}
+const panes=[];let selectedPane=21;
+let optIndex=3,transparentLeft=false;
+const opticsNote=[
+'尚未起裂。两种模型使用相同的完整玻璃，差异可用来估计压缩与采样带来的误差。',
+'刚过半脱框。框内仍咬合的部分维持原材质，飞出的部分开始改变背景。',
+'机身颜色较浅。留意蓝色线条穿过碎块时出现的亮暗交替。',
+'玻璃总量仍是 83.52 L。只叠加亮点时，背景容易透得太完整。加入折射后，亮边与暗边同时出现。',
+'碎块横穿深浅交界。左侧和右侧用的是同一批棱柱，没有通过增加颗粒来加深轮廓。',
+'镜头追着碎玻璃下落，深色背景已经能衬出反光。两种处理的差距变小。',
+'接近地面。折射影响了亮暗分布，但并非所有区域的平均亮度差都在上升。',
+'已有过半体积落稳。层叠区域反而可能偏暗，不能把一种材质当作所有镜头的最佳选择。'];
+const optButtons=db.optics.samples.map((r,i)=>{
+ const btn=document.createElement('button');btn.textContent='F'+r[0];
+ btn.onclick=()=>showOptics(i);$('optButtons').append(btn);return btn
+});
+function showOptics(j){
+ optIndex=j;
+ const q=db.optics.samples[j];
+ const set=(id,c)=>{const el=$(id);el.style.left=(-100*c)+'%';el.style.top=(-100*j)+'%'};
+ set('optBefore',transparentLeft?0:1);set('optAfter',2);set('optFull',3);
+ $('optLeft').textContent=transparentLeft?'左 · 该窗透明':'左 · 薄片近似';
+ $('optRef').textContent=transparentLeft?'左侧恢复薄片近似':'左侧改为透明背景';
+ $('optRef').setAttribute('aria-pressed',String(transparentLeft));
+ $('optCaption').textContent=opticsNote[j];
+ $('optTime').textContent='F'+q[0]+'   /   片中 '+((q[0]-90)/30).toFixed(2)+' s';
+ for(const [idx,key] of [[3,'optFlat'],[4,'optReal']]){
+   const s=(100*q[idx]).toFixed(1)+'%';$(key).textContent=s;$(key+'Bar').style.width=s
+ }
+ optButtons.forEach((b,k)=>{b.classList.toggle('on',j===k);b.setAttribute('aria-pressed',String(j===k))})
+}
+for(const id of ['optBefore','optAfter','optFull'])$(id).src='data:image/jpeg;base64,'+db.optics.atlas;
+$('optWipe').oninput=e=>{
+ const x=+e.target.value;
+ $('optLayer').style.clipPath='inset(0 '+(100-x)+'% 0 0)';$('optBar').style.left=x+'%';
+ $('optBar').style.visibility=x===0||x===100?'hidden':'visible'
+};
+$('optRef').onclick=()=>{transparentLeft=!transparentLeft;showOptics(optIndex)};
+$('optGate').onclick=()=>{
+ selectedPane=26;glazing=true;choose('precision');go(db.optics.samples[optIndex][0]);
+ $('aperture').scrollIntoView({block:'start'})
+};
+$('gateToLight').onclick=()=>{
+ const list=db.optics.samples;pause();
+ const j=list.reduce((k,r,n)=>Math.abs(r[0]-frame)<Math.abs(list[k][0]-frame)?n:k,0);
+ showOptics(j);$('optics').scrollIntoView({block:'start'})
+};
+showOptics(3);
+let masks=null,lastMask=-1;
+const maskViews=['priorMask','packedMask'].map(k=>$(k).getContext('2d'));
+async function loadMasks(){
+  const q=await inflate(db.gate.grid);
+  if(q.length!==240*2*384*216)throw Error('Incorrect camera gate grid');
+  return q
+}
+function gatePlot(i){
+  const active=track==='precision'&&selectedPane===26;
+  $('aperture').hidden=!active;
+  if(!active)return;
+  const rows=db.gate.rows,row=rows[i],colors=['#ffbc77','#69dfd5'];
+  const volume=x=>x.toFixed(2)+' L';
+  const reading=j=>(row[j]*100).toFixed(2)+'%  /  '+volume(row[2+j]);
+  $('gateTime').textContent='F'+String(i+90).padStart(3,'0')+'   /   物理 '+clock().toFixed(3)+' s   /   片中 '+(i/30).toFixed(2)+' s';
+  $('gateSeek').value=i+90;
+  $('gOld').textContent=reading(0);$('gNew').textContent=reading(1);
+  $('gateInfo').textContent='新版　框内 '+volume(row[4]+row[5])+'　脱框活动 '+volume(row[6])+'　落稳 '+volume(row[7])+'　·　质心高度 '+row[8].toFixed(2)+' m　·　碎块质心在画内 '+volume(row[9]);
+  if(masks&&lastMask!==i){
+    // The same grayscale map for both. Colour identifies the curves, not
+    // the coverage: equal areas must look exactly equal before the break.
+    const n=384*216;
+    for(let j=0;j<2;j++){
+      const base=(i*2+j)*n,ctx=maskViews[j],img=ctx.createImageData(384,216),d=img.data;
+      for(let k=0;k<n;k++){
+        const q=masks[base+k]/255.;
+        d[4*k]=11+209*q;d[4*k+1]=20+219*q;d[4*k+2]=26+220*q;d[4*k+3]=255;
+      }
+      ctx.putImageData(img,0,0)
+    }
+    lastMask=i
+  }
+  const {ctx,w,h}=context('gchart'),left=38,x=j=>left+(w-left-20)*j/239,y=q=>h-26-(h-39)*q/.30;
+  ctx.font='11px ui-monospace,monospace';ctx.fillStyle='#b6c8cf';
+  for(let k=0;k<=3;k++){
+    const a=y(k/10);
+    ctx.fillText((k*10)+'%',1,a+4);ctx.lineWidth=1;ctx.strokeStyle='#2e414e';
+    ctx.beginPath();ctx.moveTo(left,a);ctx.lineTo(w-20,a);ctx.stroke()
+  }
+  for(let f of (w<500?[90,140,190,267,329]:[90,113,140,190,227,267,329]))ctx.fillText('F'+f,x(f-90)-12,h-5);
+  ctx.lineWidth=1;ctx.strokeStyle='#c2d7de';ctx.beginPath();ctx.moveTo(x(i),9);ctx.lineTo(x(i),h-24);ctx.stroke();
+  for(let j=0;j<2;j++){
+    ctx.beginPath();ctx.strokeStyle=colors[j];ctx.lineWidth=2;rows.forEach((v,k)=>ctx.lineTo(x(k),y(v[j])));ctx.stroke();
+    ctx.beginPath();ctx.arc(x(i),y(row[j]),3.8,0,2*Math.PI);ctx.fillStyle=colors[j];ctx.fill()
+  }
+}
+function volumePlot(g,i){
+  const {ctx,w,h}=context('vchart'),data=g.volume,ref=g.reference;
+  const left=46,right=w-20,x=n=>left+n*(right-left)/239;
+  const y=v=>h-28-(h-45)*v/ref;
+  const shades=['#345b72','#9375b9','#5dc9ce','#89b77a'];
+  const what=['完整窗格','开裂未脱落','活动碎片','已落稳'];
+  const fmt=v=>v.toFixed(3)+' m³';
+  const sum=(v,k)=>v.slice(0,k).reduce((a,b)=>a+b,0);
+  for(let k=0;k<4;k++){
+     ctx.beginPath();ctx.moveTo(x(0),y(sum(data[0],k)));
+     for(let n=0;n<240;n++)ctx.lineTo(x(n),y(sum(data[n],k+1)));
+     for(let n=239;n>=0;n--)ctx.lineTo(x(n),y(sum(data[n],k)));
+     ctx.closePath();ctx.fillStyle=shades[k];ctx.fill();
+  }
+  ctx.font='11px ui-monospace,monospace';ctx.fillStyle='#b6c8cf';
+  for(const v of [0,.25,.5,.75,1]){
+     ctx.fillText(Math.round(100*v)+'%',2,y(ref*v)+4);
+     ctx.strokeStyle='#a4d1df2d';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,y(ref*v));ctx.lineTo(right,y(ref*v));ctx.stroke();
+  }
+  for(const n of (w<510?[0,90,152,239]:[0,35,87,125,152,202,239]))ctx.fillText('F'+(90+n),x(n)-13,h-7);
+  ctx.strokeStyle='#92f4ef';ctx.lineWidth=2;ctx.beginPath();data.forEach((v,n)=>ctx.lineTo(x(n),y(v[4])));ctx.stroke();
+  for(const [color,stroke] of [['#24221d',4.6],['#ffbc77',2.5]]){
+    ctx.strokeStyle=color;ctx.lineWidth=stroke;ctx.beginPath();data.forEach((v,n)=>ctx.lineTo(x(n),y(v[5])));ctx.stroke();
+  }
+  const row=data[i];
+  ctx.strokeStyle='#edf7fb';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x(i),8);ctx.lineTo(x(i),h-24);ctx.stroke();
+  ctx.beginPath();ctx.arc(x(i),y(row[5]),4.6,0,Math.PI*2);ctx.fillStyle='#ffbe78';ctx.fill();ctx.stroke();
+  $('volFrame').textContent=names[track]+'   /   F'+String(i+90).padStart(3,'0');
+  $('volRead').innerHTML='<span class="mint">完整分区　'+fmt(row[4])+'　'+(100*row[4]/ref).toFixed(2)+'%</span>　　 <span class="gold">单粒代理　'+fmt(row[5])+'　'+(100*row[5]/ref).toFixed(2)+'%</span>';
+  $('stateLegend').innerHTML=what.map((title,k)=>'<span><i style="background:'+shades[k]+'"></i>'+title+'　<b>'+fmt(row[k])+'</b></span>').join('');
+  const k=selectedPane;
+  $('paneFate').textContent='第 '+(1+Math.floor(k/5))+' 列 · 第 '+(1+k%5)+' 层　平均高度 '+g.z[i][k].toFixed(2)+' m　已离框 '+g.percent[i][k]+'%　已落稳 '+g.sleeping[i][k]+'%';
+}
+function setPanes(){
+  const g=db.glass[track];$('noGlass').hidden=!!g;$('paneBody').hidden=!g;
+  $('budget').hidden=!g;
+  $('paneTrack').textContent=names[track];panes.length=0;$('windowmap').replaceChildren();
+  if(!g)return;
+  for(let row=4;row>=0;row--)for(let col=0;col<8;col++){
+    const [id,f,c,t,m]=g.strikes[5*col+row],b=document.createElement('button');
+    b.textContent=f;
+    b.title='第 '+(col+1)+' 列 · 第 '+(row+1)+' 层，'+['','机体接触','框架错动','面外变形'][c]+'，'+(t/300).toFixed(4)+' 秒，'+m+' 个带权颗粒簇';
+    b.onclick=()=>{selectedPane=id;glazing=true;go(f)};
+    $('windowmap').append(b);panes.push([b,f,c,id])
+  }
+}
+function inspectPane(){
+  const i=frame-90,g=db.glass[track],pro=db.tracks[track].probe;
+  gatePlot(i);
+  if(g){
+    volumePlot(g,i);
+    for(let [b,f,c,id] of panes){
+      let u=g.percent[i][id];
+      b.style.backgroundImage='linear-gradient(to right, #b2ecf4 '+u+'%, transparent '+u+'%)';
+      b.style.backgroundRepeat='no-repeat';b.style.backgroundSize='100% 3px';
+      b.style.backgroundPosition='bottom';b.style.borderColor=id===selectedPane?'#d7e9f0':'transparent';
+      b.className=(frame<f?'intact':['','hit','rack','warp'][c])+(f===frame?' current':'')
+    }
+    const [intact,air,ground,area,locked]=g.series[i];
+    $('paneStats').innerHTML='已起裂 <strong>'+(40-intact)+'/40</strong>　已脱落 <strong>'+area.toFixed(1)+' m²</strong><br>颗粒簇：咬合 <strong>'+locked+'</strong>　活动 <strong>'+air+'</strong>　休眠 <strong>'+ground+'</strong>'
+    const [key,f,c,t,m,first,median,last]=g.strikes[selectedPane];
+    const ms=v=>((v-t)/.3).toFixed(1);
+    $('grainT').innerHTML='第 '+(1+Math.floor(key/5))+' 列 · 第 '+(1+key%5)+' 层　F'+f+' 起裂，本帧脱落 <strong>'+g.percent[i][selectedPane]+'%</strong><br>起裂后首批 / 半数 / 全部释放：'+ms(first)+' / '+ms(median)+' / '+ms(last)+' ms'
+
+  }
+  $('details').innerHTML=[264,259].map(j=>{
+    const [d,tw,cut,gap]=pro[j][i], where=j===264?'7.32 m · 端板安装层':'5.84 m · 两层之间';
+    const value=cut?'已断 · 间距 '+(gap*.001).toFixed(3)+' m':'扭转 '+tw.toFixed(2)+'°';
+    return '<div class="readout"><span>'+where+'</span><b>D = '+d.toFixed(3)+'</b><small>'+value+'</small><small>'+(cut?'无跨缝力矩':'柱身相连')+'</small></div><div class="gauge"><i style="width:'+100*d+'%"></i></div>'
+  }).join('');
+  const detached=loaded[track]?.joins[i*96+42];
+  $('seat').innerHTML='<span class="'+(detached?'gold':'mint')+'">42 号梁端 · '+(detached?'脱开':'连接')+'</span>　'+({
+    hero:'端板和柱身分别判定失效。',precision:'断口只允许受压，首次分离后退出。',intact:'D 仅记录，不驱动软化或断裂。',splice:'反例中，D 未到 1 也能被强制切断。'})[track]
+}
+function refresh(){
+ let a=db.ts[track][frame-90];
+ $('probes').disabled=$('glass').disabled=!hasLoads();inspectPane();
+ $('loads').hidden=!(probes&&hasLoads());
+ for(let [id,on] of [['sections',sections],['probes',probes&&hasLoads()],['focus',focused],['glass',glazing&&hasLoads()]]){
+    $(id).classList.toggle('on',on);$(id).setAttribute('aria-pressed',String(on))
+ }
+ $('extra').textContent=[sections?'工字标记放大 2.1 倍，方向取自杆段的截面标架。':'',glazing&&hasLoads()?'分格表示完整玻璃；按固定编号抽取约 1/64 的颗粒簇，橙色仍在咬合，蓝色已脱落。':'',!hasLoads()?'此对照只记录钢架。':probes?'圆点表示法向冲量；下方为当帧纵向净冲量，同一量尺。':''].join('')||'放大观察中柱断口，或挑选上方视角恢复全景。';
+ $('nose').textContent=a[0].toFixed(2);$('speed').textContent=a[1].toFixed(3);
+ $('cuts').textContent=a[6];$('hanging').textContent=a[4];
+ $('clock').textContent='F'+String(frame).padStart(3,'0');$('seek').value=frame;
+ document.querySelectorAll('#events button').forEach(q=>q.classList.toggle('here',+q.dataset.frame===frame));
+ draw();chart()
+}
+function pause(){playing=false;$('gatePlay').textContent=$('play').textContent='播放'}
+function go(f){pause();frame=Math.max(90,Math.min(329,f));refresh()}
+function play(){
+ if(playing)return pause();
+ if(frame===329){frame=90;refresh()}
+ origin=performance.now()-(frame-90)*1000/(30*+$('rate').value);
+ playing=true;$('gatePlay').textContent=$('play').textContent='暂停';requestAnimationFrame(tick)
+}
+function tick(t){
+ if(!playing)return;
+ let next=Math.min(329,90+Math.floor((t-origin)*30*+$('rate').value/1000));
+ if(next>=90&&next!==frame){frame=next;refresh()}
+ if(frame===329)pause();else requestAnimationFrame(tick)
+}
+function choose(k){
+ if(!db.tracks[k])return;
+ track=k;document.querySelectorAll('#cases button').forEach(t=>t.classList.toggle('on',t.dataset.sim===k));
+ $('eventSource').textContent=names[k];
+ setPanes();filter(activeFilter);if(k!=='hero')compare(k)
+}
+function filter(k){
+ activeFilter=k;document.querySelectorAll('#filters button').forEach(t=>t.classList.toggle('on',t.dataset.filter===k));
+ $('events').replaceChildren();let included=new Set();
+ const labels={clip:'横梁端板',section:'钢柱本体断裂',seam:'屋面拼缝',foot:'柱脚释放',hinge:'后铰松开',rear:'屋盖后座释放',eave:'檐口连接'};
+ for(let [f,kind,idx,x,y,z,induced] of db.events[track]){
+    if(k==='section'&&kind!=='section')continue;
+    if(k==='key'&&included.has(kind)&&kind!=='section'&&kind!=='rear'&&!(kind==='foot'&&idx===95))continue;included.add(kind);
+    let code=kind==='section'?'C'+String(1+Math.floor(idx/60)).padStart(2,'0'):'';
+    let el=document.createElement('button');el.dataset.frame=f;
+    el.innerHTML='<time>F'+f+'</time><div><strong class="'+(kind==='section'?'break':'')+'">'+(induced?'人为连带断柱':labels[kind])+' '+code+'</strong><br><span>'+[x,y,z].map(v=>v.toFixed(2)).join('，')+'</span></div>';
+    el.onclick=()=>{if(focused)anchor=[x,y,z];go(f)};$('events').append(el)
+ }
+ if(!$('events').children.length){
+    let el=document.createElement('p');el.className='hint';el.textContent='此对照没有柱身断裂。';$('events').append(el)
+ }
+ refresh()
+}
+function compare(k){
+ comparison=k;$('compare').value=k;
+ document.querySelectorAll('#results tr').forEach(r=>r.classList.toggle('active',r.dataset.key===k));chart()
+}
+for(const [k,name] of Object.entries(db.cases)){
+ const m=db.meta[k];
+ if(k!=='hero')$('compare').append(new Option(name,k));
+ let tr=document.createElement('tr');tr.dataset.key=k;tr.className=k==='hero'?'base':'';
+ for(let txt of [name,m.cuts,m.clip,m.one_end,(m.impulse/1000).toFixed(1),m.speed.toFixed(3),(1000*m.residual).toFixed(1),m.seconds?.toFixed(2)??'—']){
+    let td=document.createElement('td');td.textContent=txt;tr.append(td)
+ }
+ if(k!=='hero')tr.onclick=()=>compare(k);$('results').append(tr)
+}
+$('compare').onchange=e=>compare(e.target.value);$('measure').onchange=chart;
+$('chart').onclick=e=>{let r=e.currentTarget.getBoundingClientRect();go(Math.round(90+239*(e.clientX-r.left-52)/(r.width-72)))};
+$('vchart').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();go(Math.round(90+239*(e.clientX-r.left-46)/(r.width-66)))};
+$('v1').onclick=()=>go(125);
+$('v2').onclick=()=>{const g=db.glass[track];if(g)go(90+g.volume.findIndex(row=>row[3]>0))};
+$('v3').onclick=()=>go(242);
+$('v4').onclick=()=>go(329);
+$('followPane').onclick=()=>{const g=db.glass[track];if(g)go(90+g.percent.findIndex(r=>r[selectedPane]>=50))};
+$('spotlight').onclick=$('focusGate').onclick=()=>{
+   selectedPane=26;glazing=true;focused=false;zoom=1;choose('precision');go(140);
+   $('aperture').scrollIntoView({block:'start'})
+};
+$('gchart').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();go(Math.round(90+239*(e.clientX-r.left-38)/(r.width-58)))};
+for(let f of [112,113,140,190,227,267])$('g'+f).onclick=()=>go(f);
+$('gatePlay').onclick=play;$('gatePrev').onclick=()=>go(frame-1);$('gateNext').onclick=()=>go(frame+1);
+$('gateSeek').oninput=e=>go(+e.target.value);
+$('play').onclick=play;$('rate').onchange=pause;$('prev').onclick=()=>go(frame-1);$('next').onclick=()=>go(frame+1);
+$('seek').oninput=e=>go(+e.target.value);
+document.querySelectorAll('#cases button').forEach(t=>t.onclick=()=>choose(t.dataset.sim));
+document.querySelectorAll('#filters button').forEach(t=>t.onclick=()=>filter(t.dataset.filter));
+const cn=$('structure');let drag=null;
+cn.onpointerdown=e=>{cn.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,yaw,pitch]};
+cn.onpointermove=e=>{if(drag){yaw=drag[2]+(e.clientX-drag[0])*.009;pitch=Math.max(-1.43,Math.min(1.43,drag[3]+(e.clientY-drag[1])*.009));draw()}};
+cn.onpointerup=cn.onpointercancel=cn.onlostpointercapture=()=>drag=null;
+cn.onwheel=e=>{e.preventDefault();zoom=Math.max(.35,Math.min(3.35,zoom*Math.exp(-e.deltaY*.001)));draw()};
+function camera(y,p,z,f=false){yaw=y;pitch=p;zoom=z;focused=f;refresh()}
+$('front').onclick=()=>camera(0,0,1);$('side').onclick=()=>camera(Math.PI/2,.023,.93);
+$('reset').onclick=()=>camera(.61,.264,1);$('roof').onclick=()=>{roof=!roof;$('roof').textContent='屋盖：'+(roof?'开':'关');draw()};
+$('sections').onclick=()=>{sections=!sections;refresh()};
+$('probes').onclick=()=>{probes=!probes;refresh()};
+$('glass').onclick=()=>{if(hasLoads()){glazing=!glazing;refresh()}};
+$('plate').onclick=()=>{const hit=db.events[track].find(x=>x[1]==='clip'&&x[2]===42);if(!hit)return;anchor=hit.slice(3,6);go(hit[0]);camera(.89,.15,3.2,true)};
+$('focus').onclick=()=>{if(focused)return $('reset').click();
+ const e=db.events[track].find(e=>e[1]==='section'&&Math.floor(e[2]/60)===4)||db.events.hero.find(e=>e[1]==='section');
+ anchor=e.slice(3,6);go(e[0]);camera(.97,.172,3.16,true)};
+window.addEventListener('keydown',e=>{if(['BUTTON','SELECT','INPUT'].includes(e.target.tagName))return;
+ if(e.code==='Space'){e.preventDefault();if(loaded[track])play()}
+ if(e.code==='ArrowRight')go(frame+1);if(e.code==='ArrowLeft')go(frame-1)});
+window.addEventListener('resize',refresh);setPanes();filter('key');compare('intact');
+Promise.all([...Object.keys(db.tracks).map(async k=>loaded[k]=await loadTrack(k)),loadMasks().then(data=>masks=data)]).then(()=>{
+  $('ready').textContent='LOCAL CACHE  /  VERIFIED';$('gatePlay').disabled=$('play').disabled=false;
+  if(window.location?.hash==='#pane26'){
+    document.querySelector('main').prepend($('aperture'));
+    selectedPane=26;glazing=true;choose('precision');go(140)
+  }else if(window.location?.hash==='#optics'){
+    document.querySelector('main').prepend($('optics'));refresh();$('optics').scrollIntoView({block:'start'})
+  }else refresh()
+}).catch(e=>{$('ready').textContent='请用新版 Chrome 或 Safari 打开';console.error(e)});
+</script>
+</body></html>

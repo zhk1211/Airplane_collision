@@ -1,0 +1,61 @@
+{
+  "track": "8e7d229033c9db36a4ae170e92c3f3cb4a2d09e0fe3eb614df9431d64d50bec2",
+  "vertex_checks": 13536000,
+  "deepest_loft_m": 0.0,
+  "inside": 0,
+  "min_floor_m": -0.012850911730409892,
+  "closures": [
+    [
+      90,
+      98
+    ],
+    [
+      134,
+      100
+    ],
+    [
+      151,
+      102
+    ],
+    [
+      204,
+      104
+    ],
+    [
+      246,
+      106
+    ],
+    [
+      277,
+      108
+    ],
+    [
+      279,
+      110
+    ],
+    [
+      292,
+      112
+    ]
+  ],
+  "smallest_quad_normal_cosine": 0.9112930831226709,
+  "min_twice_triangle_area_m2": 0.0002314567819934236,
+  "max_trim_length_deviation_m": 1.8722705696621488e-05,
+  "one_sided_frames": [
+    90,
+    203,
+    278,
+    292,
+    329
+  ],
+  "max_bracket_angle_deg": 44.96498411397171,
+  "max_secant_whole_frame_rad_s": 47.11279895919505,
+  "max_secant_measured_window_rad_s": 47.087221253745085,
+  "centre_to_centre": {
+    "max_roll_per_output_frame": 1.6257237625616754,
+    "max_roll_column": 0.5321109371508568,
+    "max_tangent_change": 0.3684480258636709,
+    "rolls_over_90": 4,
+    "roll_p99": 0.20359041770275282
+  }
+}

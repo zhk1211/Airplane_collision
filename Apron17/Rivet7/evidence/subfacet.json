@@ -1,0 +1,16 @@
+{
+  "frames": 240,
+  "geometry_sha": "dfeae0bdaa0efd640b270a287f66678c225b06d10545a740d49743b822067945",
+  "glass": "e1aadebd5fa0a3b98c035218daf718a25067a85e5645c59b225645f2a337c69c",
+  "bed": "c19857e803ae2b467acc15c27edafa94dfd08fd2a1deaed6377a4c2a0504da63",
+  "sources": {
+    "slab.py": "caf1ee3b8a646422db4bbc1db05db0a76305d30fdf53bce02f5d4cfaa8b82bcd",
+    "grainlight.py": "34e9387b3a9e4b65e811ae7886a0c7a6820c2d46f3f4825eca82f51f8109e159",
+    "solid.py": "b7216bf580c876e51a0a9223ebdcfc950ef5249fb9375122a663fde7a2ba2246",
+    "check_optics.py": "b9a0562e65c812b4a3b9ec34ac2f73884e60ca5352e7552830c9397186d4b15a"
+  },
+  "matched_vertices": 818128662,
+  "checked_children": 99878723,
+  "identical_mesh_and_velocity": true,
+  "max_axis_norm_squared_error": 1.1920928955078125e-06
+}

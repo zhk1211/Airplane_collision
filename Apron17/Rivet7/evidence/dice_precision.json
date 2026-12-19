@@ -1,0 +1,149 @@
+{
+  "inputs": {
+    "glass.cpp": "fc02c50a9374b0468e7bcd55a7f7e00f2fb38a4c1c35092ac412dccb15f1a7b4",
+    "aircraft.hpp": "168e9e2426bd217743cbd1dced5715235ef589c37e50350d059b74cfddbb2372",
+    "math.hpp": "66a6496a6a1f3343b8f5c76fd72f76349cf9cba0cd8f300dadba41cbaa4a6dd9",
+    "glazing.py": "11c0200de8350fac8b82e345401823ec3c3a4dccbf78289029e4c71c55965d6a",
+    "out/trials/precision.bin": "8e7d229033c9db36a4ae170e92c3f3cb4a2d09e0fe3eb614df9431d64d50bec2",
+    "out/trials/precision.detail": "38ec5c95a00ed1b91c19b26dde9482aadca124d8427b905bb4231d0164ece59c",
+    "aft.cpp": "166bd20045507bec4a75c5ae7f5b272a9adcd19c8eeb020578ab5519478daf05",
+    "evidence/aft_precision_full.csv": "41e9c0f5ce7fabc289ce65012878182cade6a0b450d74e133f7c702821770eee",
+    "dice.py": "fd47d844f429d6f9c7d4114bc754c06e491064ee36d959a003be7f4c449b44b5",
+    "dice.cpp": "8093fce948cb6afdc29890829961163dc75ca8e1017a09ba10208574f72e420a"
+  },
+  "runs": {
+    "instant": {
+      "per_pane": 2576,
+      "total": 103040,
+      "links": 0,
+      "load_failures": 0,
+      "relaxation": 0,
+      "rim_pullouts": 0,
+      "craft_contacts": 2140822,
+      "steel_contacts": 90683,
+      "floor_contacts": 7571286,
+      "velocity_caps": 0,
+      "impacts": 1003410,
+      "reawakenings": 8080,
+      "released": 103040,
+      "intrusion_count": 0,
+      "below_ground": 0,
+      "min_proxy_clearance": 0.0040000027005807,
+      "max_depth": 0.0,
+      "min_floor_clearance": 0.002,
+      "max_speed": 27.649718289281,
+      "area_error_m2": 3.0198066269804e-14,
+      "cpu_elapsed_s": 4.264,
+      "hold_ms_p10_50_90": [
+        3.333,
+        3.333,
+        3.333
+      ],
+      "sleeping_at_end": 61964,
+      "max_airborne": 73769,
+      "max_seated_broken": 7728,
+      "adjacent_centres_mm_after_50ms_p50_90_99": [
+        65.782,
+        89.767,
+        133.652
+      ],
+      "pairs": 202000
+    },
+    "cascade": {
+      "per_pane": 2576,
+      "total": 103040,
+      "links": 0,
+      "load_failures": 0,
+      "relaxation": 0,
+      "rim_pullouts": 10013,
+      "craft_contacts": 2049576,
+      "steel_contacts": 98154,
+      "floor_contacts": 6423071,
+      "velocity_caps": 0,
+      "impacts": 916083,
+      "reawakenings": 7719,
+      "released": 103040,
+      "intrusion_count": 0,
+      "below_ground": 0,
+      "min_proxy_clearance": 0.0040000009785857,
+      "max_depth": 0.0,
+      "min_floor_clearance": 0.002,
+      "max_speed": 27.78563130754,
+      "area_error_m2": 3.0198066269804e-14,
+      "cpu_elapsed_s": 3.734,
+      "hold_ms_p10_50_90": [
+        60.0,
+        126.667,
+        213.333
+      ],
+      "sleeping_at_end": 56793,
+      "max_airborne": 70870,
+      "max_seated_broken": 30436,
+      "adjacent_centres_mm_after_50ms_p50_90_99": [
+        73.398,
+        144.419,
+        675.789
+      ],
+      "pairs": 202000
+    },
+    "network": {
+      "per_pane": 2576,
+      "total": 103040,
+      "links": 251713,
+      "load_failures": 103457,
+      "relaxation": 148256,
+      "rim_pullouts": 10014,
+      "craft_contacts": 2089787,
+      "steel_contacts": 115510,
+      "floor_contacts": 6476680,
+      "velocity_caps": 0,
+      "impacts": 930905,
+      "reawakenings": 7788,
+      "released": 103040,
+      "intrusion_count": 0,
+      "below_ground": 0,
+      "min_proxy_clearance": 0.004000001358605,
+      "max_depth": 0.0,
+      "min_floor_clearance": 0.002,
+      "max_speed": 28.353888333526,
+      "area_error_m2": 3.0198066269804e-14,
+      "cpu_elapsed_s": 3.793,
+      "hold_ms_p10_50_90": [
+        60.0,
+        126.667,
+        213.333
+      ],
+      "sleeping_at_end": 55492,
+      "max_airborne": 71383,
+      "max_seated_broken": 30436,
+      "adjacent_centres_mm_after_50ms_p50_90_99": [
+        65.833,
+        127.052,
+        670.622
+      ],
+      "pairs": 202000,
+      "sample_diameter_mm_p05_50_95": [
+        6.718,
+        12.025,
+        30.329
+      ],
+      "max_sample_diameter_mm": 54.858725517988205
+    }
+  },
+  "format": "interlock1",
+  "logs": {
+    "dice_precision_full.csv": "0e81d47e60482bed621229a0d2c00527f1ef1ae97372d4254b3b292885f09b17"
+  },
+  "files": {
+    "precision": {
+      "sha": "e1aadebd5fa0a3b98c035218daf718a25067a85e5645c59b225645f2a337c69c",
+      "mb": 88.169,
+      "packets": 103040,
+      "peak_airborne": 71383,
+      "peak_cohesive": 30436,
+      "taps": 420518,
+      "panes": 40,
+      "last_airborne": 47548
+    }
+  }
+}

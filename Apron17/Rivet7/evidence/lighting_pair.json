@@ -1,0 +1,80 @@
+{
+  "inputs": {
+    "brush74": "c1085cb26c25a536b54cf5dd755207343dcb907ecac6e7fb032072876b55c26d",
+    "flag74": "dac39833db1c54988ee96a2ec01e910bcdcaf40fda05688503be1cea6cdc246a"
+  },
+  "result": [
+    {
+      "tag": "brush74",
+      "view": "PC",
+      "frame": 90,
+      "mean": 78.53701782226562,
+      "bright_area": 0.010491898148148148,
+      "p99": 220.0,
+      "warm": 29
+    },
+    {
+      "tag": "brush74",
+      "view": "PD",
+      "frame": 125,
+      "mean": 118.6767349243164,
+      "bright_area": 0.01871238425925926,
+      "p99": 227.0,
+      "warm": 38
+    },
+    {
+      "tag": "brush74",
+      "view": "PH",
+      "frame": 180,
+      "mean": 94.32514190673828,
+      "bright_area": 0.006384066358024691,
+      "p99": 217.0,
+      "warm": 1
+    },
+    {
+      "tag": "brush74",
+      "view": "WE",
+      "frame": 252,
+      "mean": 81.48863983154297,
+      "bright_area": 0.009404417438271605,
+      "p99": 219.0,
+      "warm": 41
+    },
+    {
+      "tag": "flag74",
+      "view": "PC",
+      "frame": 90,
+      "mean": 54.69706344604492,
+      "bright_area": 0.00408179012345679,
+      "p99": 214.0,
+      "warm": 48
+    },
+    {
+      "tag": "flag74",
+      "view": "PD",
+      "frame": 125,
+      "mean": 96.17578125,
+      "bright_area": 0.016220100308641974,
+      "p99": 224.0,
+      "warm": 51
+    },
+    {
+      "tag": "flag74",
+      "view": "PH",
+      "frame": 180,
+      "mean": 86.95367431640625,
+      "bright_area": 0.005035204475308642,
+      "p99": 216.0,
+      "warm": 0
+    },
+    {
+      "tag": "flag74",
+      "view": "WE",
+      "frame": 252,
+      "mean": 72.28038787841797,
+      "bright_area": 0.007846257716049384,
+      "p99": 216.0,
+      "warm": 34
+    }
+  ]
+}

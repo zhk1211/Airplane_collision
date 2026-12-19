@@ -1,0 +1,18 @@
+{
+  "sha": "e1aadebd5fa0a3b98c035218daf718a25067a85e5645c59b225645f2a337c69c",
+  "mesh_sha": "914e8e1ae73dbbe9f4cce83e0478de299c680ce1cf4d8fa37954b1a3f958690f",
+  "full": true,
+  "n": 103040,
+  "clocks": 240,
+  "max_pane_area_error_m2": 1.1001764832485605e-08,
+  "total_area": 371.189759990084,
+  "mass_kg": 8351.76959977689,
+  "vertices": 186818220,
+  "loft_hits": 0,
+  "loft_depth_m": 0,
+  "frames": [],
+  "min_z_m": 0.006012827157974243,
+  "max_shutter_velocity": 11.540334701538086,
+  "peak_airborne": 71383,
+  "peak_seated": 30436
+}

@@ -1,0 +1,78 @@
+{
+  "hero": {
+    "max_roll_per_output_frame": 1.3581648494771346,
+    "max_roll_column": 0.5072599116372707,
+    "max_tangent_change": 0.26330008292484264,
+    "rolls_over_90": 0,
+    "roll_p99": 0.22775554066345893,
+    "worst_frame": 0,
+    "mesh_intrusion": 0,
+    "inside": 0,
+    "vertex_checks": 13536000,
+    "min_floor": -0.00015650554308147165,
+    "topology": [
+      [
+        90,
+        98
+      ],
+      [
+        125,
+        100
+      ],
+      [
+        141,
+        102
+      ],
+      [
+        246,
+        104
+      ],
+      [
+        270,
+        106
+      ],
+      [
+        273,
+        108
+      ],
+      [
+        275,
+        110
+      ],
+      [
+        278,
+        112
+      ],
+      [
+        296,
+        114
+      ],
+      [
+        314,
+        116
+      ]
+    ],
+    "clearance": 0.04131443707624779,
+    "close": 0
+  },
+  "intact": {
+    "max_roll_per_output_frame": 0.67362478947558,
+    "max_roll_column": 0.5615662137031867,
+    "max_tangent_change": 0.21495156761702042,
+    "rolls_over_90": 0,
+    "roll_p99": 0.19384631140393196,
+    "worst_frame": 0,
+    "mesh_intrusion": 0,
+    "inside": 0,
+    "vertex_checks": 13536000,
+    "min_floor": -0.0006026995284272862,
+    "topology": [
+      [
+        90,
+        98
+      ]
+    ],
+    "clearance": 0.035391159476300615,
+    "close": 0
+  }
+}

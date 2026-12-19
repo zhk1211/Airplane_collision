@@ -1,0 +1,80 @@
+{
+  "code": {
+    "rods.cpp": "8b896a27de624d153141583e5b4d0fc6c6b62ad9df140b650776c0060defad92",
+    "bench.cpp": "7cddcb688be8794a576567a7c3c2c072b1e158c1f819762d5bc9c6e3bb265869",
+    "math.hpp": "66a6496a6a1f3343b8f5c76fd72f76349cf9cba0cd8f300dadba41cbaa4a6dd9",
+    "aircraft.hpp": "168e9e2426bd217743cbd1dced5715235ef589c37e50350d059b74cfddbb2372",
+    "canopy.hpp": "8559197fbc29a6ef1f9d2654c7f215ac241712e08ad41a1b3824204b437f9826",
+    "chronograph.cpp": "3d43f01d26e87e1c51b6ea418141b69e025b33ee8b9a9a8a17e78639bcf6bc36"
+  },
+  "parent": {
+    ".bin": "3abaaa65f9257c2fd3cdbb1cb9c961af6a31bea67f46e3b299edcd3e1214d857",
+    ".csv": "963caf3d13177b56366125ee2ddf191f8a05683b7011d0449bc8a9d12d210c2b",
+    ".json": "a0ab853852de86256e83b9fad5eb945e18a168a2c6c4aa3b7ddf48ac0457c620"
+  },
+  "settings": {
+    "div": 10,
+    "hz": 2400,
+    "iterations": 28,
+    "fracture": 1,
+    "twist": 1,
+    "self": 1,
+    "anisotropy": 1,
+    "anchors": 1,
+    "opening": 0.085,
+    "clip": 96500,
+    "shoe": 700000,
+    "elastic": 1,
+    "offset": 0.44,
+    "bearing": 2,
+    "seam": 29500,
+    "steel_mu": 0.26,
+    "reciprocal": 1
+  },
+  "parent_loads": "a9c0762ce3194cfafad338493517910db331f0955c1c9ff1510bc089d187a337",
+  "clock": {
+    "first_tick": 320,
+    "steps": 8,
+    "hz": 2400,
+    "frames": 240
+  },
+  "checked_parent_frames": 62,
+  "sha": {
+    ".bin": "7d5ab3987591fe3d36244e42363e590463bf97f6bca3f8bde9930def1b87cc31",
+    ".csv": "6a46bb050958a9ea3e04913010dfeb79725198497c9663c760042f102ff9b1ba",
+    ".json": "31af285a3c1ea08b31d8674445839106538948b2e8ac906129ba540a171ebe25",
+    ".loads": "32e891f48bca0075a3bfcbaee17aff04a1d2f39b5127e988957eaf955fdd07ee",
+    ".probe": "773e3ba40422777c47d9fdcfa748589e42b011f6e544173b53a1fabcb4f13efd"
+  },
+  "metrics": {
+    "shared_frames": 57,
+    "events": 32,
+    "impulse_error_Ns": 1.5717205315013416e-11,
+    "contact_samples": 2482,
+    "load_onset_tick": 481,
+    "damage_onset_tick": 533,
+    "clip42": {
+      "tick": 777,
+      "time_s": 0.32375,
+      "slot": 58,
+      "screen_s": 1.9333333333333333,
+      "parent_frame": 106
+    },
+    "fracture": {
+      "tick": 1399,
+      "time_s": 0.582916666667,
+      "slot": 135,
+      "screen_s": 4.5,
+      "parent_frame": 125
+    },
+    "interval_ms": 259.1666666666667,
+    "clip42_peak_kN": 96.5,
+    "clip42_gap_at_release_mm": 15.2984624,
+    "clip42_host_damage": 0.0,
+    "D_at_release": 0.2583894677,
+    "opening_at_break_mm": 85.214137,
+    "gap_20ms_m": 0.1099762761,
+    "initial_height_m": 5.836666584014893,
+    "mount_height_m": 7.320000171661377
+  }
+}

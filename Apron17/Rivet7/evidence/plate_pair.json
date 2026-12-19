@@ -1,0 +1,72 @@
+{
+  "inputs": {
+    "glassproof74": "e41d00f55d8e4c11b6d7b6e57ba0e3f90e5aa4e7064c70e3a068d218697be7d1",
+    "flat74": "303256fc22a2bd49549822c051eaf1ce91210df2fa355bc7bf91a40820f21b4d"
+  },
+  "result": [
+    {
+      "tag": "glassproof74",
+      "view": "WA",
+      "frame": 90,
+      "mean": 92.78641510009766,
+      "bright_area": 0.038550347222222225,
+      "p99": 240.0
+    },
+    {
+      "tag": "glassproof74",
+      "view": "PC",
+      "frame": 102,
+      "mean": 101.85415649414062,
+      "bright_area": 0.03380787037037037,
+      "p99": 240.0
+    },
+    {
+      "tag": "glassproof74",
+      "view": "PD",
+      "frame": 125,
+      "mean": 119.49008178710938,
+      "bright_area": 0.022515432098765432,
+      "p99": 233.0
+    },
+    {
+      "tag": "glassproof74",
+      "view": "PH",
+      "frame": 180,
+      "mean": 99.79252624511719,
+      "bright_area": 0.008839699074074074,
+      "p99": 219.0
+    },
+    {
+      "tag": "flat74",
+      "view": "WA",
+      "frame": 90,
+      "mean": 75.29779052734375,
+      "bright_area": 0.0058940972222222224,
+      "p99": 213.0
+    },
+    {
+      "tag": "flat74",
+      "view": "PC",
+      "frame": 102,
+      "mean": 82.08911895751953,
+      "bright_area": 0.005630304783950617,
+      "p99": 213.0
+    },
+    {
+      "tag": "flat74",
+      "view": "PD",
+      "frame": 125,
+      "mean": 118.68264770507812,
+      "bright_area": 0.01865162037037037,
+      "p99": 226.0
+    },
+    {
+      "tag": "flat74",
+      "view": "PH",
+      "frame": 180,
+      "mean": 94.33377075195312,
+      "bright_area": 0.0063647762345679015,
+      "p99": 217.0
+    }
+  ]
+}

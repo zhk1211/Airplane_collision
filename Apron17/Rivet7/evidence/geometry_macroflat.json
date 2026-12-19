@@ -1,0 +1,14 @@
+{
+  "tag": "macroflat",
+  "signature": "226f32b1068d0c795a53b6bee34dec9bf4f46ff37b4d6d5c2a600e71ba5d62c2",
+  "frames": 20,
+  "objects": [
+    482,
+    499
+  ],
+  "polygons": [
+    189474,
+    244543
+  ],
+  "geometry_only": true
+}

@@ -1,0 +1,136 @@
+{
+  "sha256": "7d5ab3987591fe3d36244e42363e590463bf97f6bca3f8bde9930def1b87cc31",
+  "camera": {
+    "MA": {
+      "seen_fracture_pair": 240,
+      "seen_clip_pair_first_82": 82,
+      "projected_centre_delta_after_20ms_px_1080": 33.72,
+      "aperture_depth_min_m": 8.91154596268752
+    },
+    "MB": {
+      "seen_fracture_pair": 240,
+      "seen_clip_pair_first_82": 82,
+      "projected_centre_delta_after_20ms_px_1080": 36.4,
+      "aperture_depth_min_m": 9.86046002395278
+    },
+    "MC": {
+      "seen_fracture_pair": 240,
+      "seen_clip_pair_first_82": 82,
+      "projected_centre_delta_after_20ms_px_1080": 30.94,
+      "aperture_depth_min_m": 10.159644832079746
+    },
+    "MD": {
+      "seen_fracture_pair": 240,
+      "seen_clip_pair_first_82": 82,
+      "projected_centre_delta_after_20ms_px_1080": 29.87,
+      "aperture_depth_min_m": 9.57027707329579
+    },
+    "ME": {
+      "seen_fracture_pair": 240,
+      "seen_clip_pair_first_82": 82,
+      "projected_centre_delta_after_20ms_px_1080": 57.74,
+      "aperture_depth_min_m": 9.73258101627884
+    },
+    "MG": {
+      "seen_fracture_pair": 240,
+      "seen_clip_pair_first_82": 82,
+      "projected_centre_delta_after_20ms_px_1080": 44.96,
+      "aperture_depth_min_m": 9.811120529093126
+    },
+    "MH": {
+      "seen_fracture_pair": 240,
+      "seen_clip_pair_first_82": 82,
+      "projected_centre_delta_after_20ms_px_1080": 39.5,
+      "aperture_depth_min_m": 9.238914371241812
+    },
+    "MJ": {
+      "seen_fracture_pair": 227,
+      "seen_clip_pair_first_82": 36,
+      "projected_centre_delta_after_20ms_px_1080": 61.79,
+      "aperture_depth_min_m": 9.111043335602035
+    },
+    "MK": {
+      "seen_fracture_pair": 204,
+      "seen_clip_pair_first_82": 41,
+      "projected_centre_delta_after_20ms_px_1080": 69.2,
+      "aperture_depth_min_m": 9.265596581324612
+    },
+    "MF": {
+      "seen_fracture_pair": 196,
+      "seen_clip_pair_first_82": 79,
+      "projected_centre_delta_after_20ms_px_1080": 71.45,
+      "aperture_depth_min_m": 8.919290470014195
+    }
+  },
+  "surface": {
+    "vertex_tests": 13536000,
+    "intrusion_vertices": 0,
+    "worst_loft_m": 0.0,
+    "cut_topology": [
+      [
+        0,
+        98
+      ],
+      [
+        135,
+        100
+      ],
+      [
+        199,
+        102
+      ]
+    ],
+    "first_pair_indices": [
+      135,
+      150
+    ],
+    "default_axis_margin_mm": [
+      -80.299,
+      -81.647,
+      -81.469,
+      -79.634,
+      -75.362,
+      -68.41,
+      -56.679,
+      -39.901,
+      -23.057,
+      -4.254,
+      15.711,
+      36.623,
+      58.774,
+      82.014,
+      105.612,
+      128.877
+    ],
+    "miter_axis_margin_mm": [
+      3.8,
+      3.472,
+      3.819,
+      5.745,
+      10.105,
+      17.103,
+      28.267,
+      42.086,
+      59.136,
+      78.028,
+      97.882,
+      118.371,
+      140.041,
+      162.804,
+      185.991,
+      208.936
+    ],
+    "continuity": {
+      "max_roll_per_output_frame": 0.1770968128414262,
+      "max_roll_column": 0.12702057785090526,
+      "max_tangent_change": 0.07276813940278758,
+      "rolls_over_90": 0,
+      "roll_p99": 0.043849776019482395
+    }
+  },
+  "skin": {
+    "frames": 57,
+    "displacement_m": 0.0,
+    "wear_error": 0.0
+  }
+}

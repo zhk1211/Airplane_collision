@@ -1,0 +1,14 @@
+{
+  "tag": "frost76",
+  "signature": "c814d6f4b0324012e71c51ea0bcf2d78ff5b0c6a83614427e248bf20e301133a",
+  "frames": 22,
+  "objects": [
+    488,
+    509
+  ],
+  "polygons": [
+    313154,
+    3854728
+  ],
+  "geometry_only": true
+}

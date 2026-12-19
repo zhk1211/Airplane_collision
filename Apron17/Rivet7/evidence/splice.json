@@ -1,0 +1,97 @@
+{
+  "settings": {
+    "div": 10,
+    "hz": 2400,
+    "iterations": 28,
+    "fracture": 1,
+    "twist": 1,
+    "self": 1,
+    "anisotropy": 1,
+    "anchors": 1,
+    "opening": 0.085,
+    "clip": 96500,
+    "shoe": 700000,
+    "elastic": 1,
+    "offset": 0.44,
+    "bearing": 2,
+    "seam": 29500,
+    "steel_mu": 0.26,
+    "reciprocal": 1,
+    "linked_release": true
+  },
+  "code": {
+    "rods.cpp": "8b896a27de624d153141583e5b4d0fc6c6b62ad9df140b650776c0060defad92",
+    "bench.cpp": "7cddcb688be8794a576567a7c3c2c072b1e158c1f819762d5bc9c6e3bb265869",
+    "math.hpp": "66a6496a6a1f3343b8f5c76fd72f76349cf9cba0cd8f300dadba41cbaa4a6dd9",
+    "aircraft.hpp": "168e9e2426bd217743cbd1dced5715235ef589c37e50350d059b74cfddbb2372",
+    "canopy.hpp": "8559197fbc29a6ef1f9d2654c7f215ac241712e08ad41a1b3824204b437f9826",
+    "splice.cpp": "06e1cdcad29520573eac53e0bc105549b974a672da51108e93e6636312ce6eb3"
+  },
+  "sha": {
+    ".csv": "1a8c6004ef721cd24f1c8bbc2a4f1cd6e2b7ec5357bcb29a067ca742e10da35c",
+    ".induced": "ed6848647e48278535a098880c281d42cbdcb2123badd0f543c93bfe78fdef7c",
+    ".bin": "9dcac1539d7763be7b83c43031c4b7f03f639533e0b001c50608ca82dbbf3f0d",
+    ".json": "4e3cf7ef7b5253d99b6fff6e482c15a51c30b78a20e19bda82425ab5039e1449"
+  },
+  "metrics": {
+    "segments": 1125,
+    "mass": 23370,
+    "cuts": 23,
+    "induced": 20,
+    "maxStretch": 0.000652288371652,
+    "maxPen": 0,
+    "maxFloor": 0.000103567370975,
+    "maxV": 51.1069735906,
+    "maxW": 145.495550578,
+    "residual": 0.00437408668588,
+    "y": 33.3414544771,
+    "speed": 9.99500651315,
+    "impulse": 321597.915793,
+    "Merr": 0,
+    "Perr": 0,
+    "rear": 0,
+    "contact": 97,
+    "clip": 31,
+    "clip_first": 105,
+    "first_cut": 105,
+    "not_joint": 2,
+    "first_foot": 134,
+    "feet": 4,
+    "roof": 15.758312225341797,
+    "min_roof": 15.758312225341797,
+    "eaves": 0,
+    "seams": 8,
+    "one_end": 17,
+    "free": 7,
+    "hinge_frames": 225,
+    "spin_p99": 20.544212341308594,
+    "real_speed": 40.77946096658707,
+    "orthogonality": 4.351139068603516e-06,
+    "impulse_error": 1.816079020500183e-08,
+    "midspan": 4.547398090362549,
+    "loft": {
+      "col": [
+        0.0,
+        0,
+        0,
+        90
+      ],
+      "bar": [
+        0.0,
+        0,
+        0,
+        90
+      ],
+      "roof": [
+        0.0,
+        0,
+        0,
+        90
+      ]
+    },
+    "sha256": "9dcac1539d7763be7b83c43031c4b7f03f639533e0b001c50608ca82dbbf3f0d",
+    "first_splice": 105,
+    "damage_lt_tenth": 17,
+    "natural": 3
+  }
+}

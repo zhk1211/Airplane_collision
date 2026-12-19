@@ -1,0 +1,242 @@
+{
+  "inputs": {
+    "glass.cpp": "fc02c50a9374b0468e7bcd55a7f7e00f2fb38a4c1c35092ac412dccb15f1a7b4",
+    "aircraft.hpp": "168e9e2426bd217743cbd1dced5715235ef589c37e50350d059b74cfddbb2372",
+    "math.hpp": "66a6496a6a1f3343b8f5c76fd72f76349cf9cba0cd8f300dadba41cbaa4a6dd9",
+    "glazing.py": "11c0200de8350fac8b82e345401823ec3c3a4dccbf78289029e4c71c55965d6a",
+    "out/trials/precision.bin": "8e7d229033c9db36a4ae170e92c3f3cb4a2d09e0fe3eb614df9431d64d50bec2",
+    "out/trials/precision.detail": "38ec5c95a00ed1b91c19b26dde9482aadca124d8427b905bb4231d0164ece59c"
+  },
+  "runs": {
+    "direct": {
+      "primary": 8039,
+      "children": 23005,
+      "secondary_breaks": 4678,
+      "released": 7992,
+      "retained": 47,
+      "sleeping": 11646,
+      "caps": 36601,
+      "ground_tests": 1576464,
+      "craft_tests": 680760,
+      "bar_tests": 23633,
+      "area_error_m2": 3.24007487507e-12,
+      "max_speed_ms": 24.6064921518,
+      "max_spin_rad_s": 84.0,
+      "peak_correction_m": 0.133190501548,
+      "below_ground_m": 0.0,
+      "basis_error": 7.67613027208e-08,
+      "intrusion_m": 0.0,
+      "panes": 23,
+      "timeline": {
+        "96": 0,
+        "97": 0,
+        "105": 2,
+        "110": 2,
+        "125": 3,
+        "134": 4,
+        "176": 6,
+        "224": 6,
+        "242": 7,
+        "250": 12,
+        "275": 16,
+        "300": 21,
+        "329": 23
+      },
+      "causes": {
+        "direct": 23,
+        "shear": 0,
+        "warp": 0
+      },
+      "cpu_seconds": 1.492
+    },
+    "primary": {
+      "primary": 7973,
+      "children": 0,
+      "secondary_breaks": 0,
+      "released": 7973,
+      "retained": 0,
+      "sleeping": 4820,
+      "caps": 3689,
+      "ground_tests": 699574,
+      "craft_tests": 199966,
+      "bar_tests": 39186,
+      "area_error_m2": 1.64845914696e-12,
+      "max_speed_ms": 25.7763786627,
+      "max_spin_rad_s": 84.0,
+      "peak_correction_m": 0.0917910273996,
+      "below_ground_m": 0.0,
+      "basis_error": 6.49164290434e-08,
+      "intrusion_m": 0.0,
+      "panes": 40,
+      "timeline": {
+        "96": 0,
+        "97": 0,
+        "105": 10,
+        "110": 16,
+        "125": 26,
+        "134": 28,
+        "176": 28,
+        "224": 28,
+        "242": 29,
+        "250": 39,
+        "275": 40,
+        "300": 40,
+        "329": 40
+      },
+      "causes": {
+        "direct": 4,
+        "shear": 17,
+        "warp": 19
+      },
+      "cpu_seconds": 0.515
+    },
+    "bare": {
+      "primary": 7973,
+      "children": 34201,
+      "secondary_breaks": 6628,
+      "released": 7973,
+      "retained": 0,
+      "sleeping": 24036,
+      "caps": 59861,
+      "ground_tests": 2261422,
+      "craft_tests": 1023888,
+      "bar_tests": 0,
+      "area_error_m2": 4.14956957684e-12,
+      "max_speed_ms": 27.3169925978,
+      "max_spin_rad_s": 84.0,
+      "peak_correction_m": 0.0739337471639,
+      "below_ground_m": 0.0,
+      "basis_error": 6.45234386788e-08,
+      "intrusion_m": 0.0,
+      "panes": 40,
+      "timeline": {
+        "96": 0,
+        "97": 0,
+        "105": 10,
+        "110": 16,
+        "125": 26,
+        "134": 28,
+        "176": 28,
+        "224": 28,
+        "242": 29,
+        "250": 39,
+        "275": 40,
+        "300": 40,
+        "329": 40
+      },
+      "causes": {
+        "direct": 4,
+        "shear": 17,
+        "warp": 19
+      },
+      "cpu_seconds": 1.5
+    },
+    "full": {
+      "primary": 7973,
+      "children": 34096,
+      "secondary_breaks": 6613,
+      "released": 7973,
+      "retained": 0,
+      "sleeping": 23065,
+      "caps": 61656,
+      "ground_tests": 3144114,
+      "craft_tests": 996096,
+      "bar_tests": 50988,
+      "area_error_m2": 5.34328137292e-12,
+      "max_speed_ms": 28.7318069305,
+      "max_spin_rad_s": 84.0,
+      "peak_correction_m": 0.0739337471639,
+      "below_ground_m": 0.0,
+      "basis_error": 6.54402755631e-08,
+      "intrusion_m": 0.0,
+      "panes": 40,
+      "timeline": {
+        "96": 0,
+        "97": 0,
+        "105": 10,
+        "110": 16,
+        "125": 26,
+        "134": 28,
+        "176": 28,
+        "224": 28,
+        "242": 29,
+        "250": 39,
+        "275": 40,
+        "300": 40,
+        "329": 40
+      },
+      "causes": {
+        "direct": 4,
+        "shear": 17,
+        "warp": 19
+      },
+      "cpu_seconds": 2.101
+    }
+  },
+  "files": {
+    "precision": {
+      "sha": "c7bf64e7f67456ccae5610684c543237af7117d389d4f6fb341a5ef46efbf7f4",
+      "mb": 56.613,
+      "plates": 42069,
+      "max_draw": 35456,
+      "max_air": 16230,
+      "taps": 167881,
+      "steps": [
+        [
+          40,
+          0,
+          0,
+          371.18975830078125
+        ],
+        [
+          3754,
+          3405,
+          0,
+          222.7138671875
+        ],
+        [
+          7997,
+          7806,
+          18,
+          111.35694122314453
+        ],
+        [
+          12188,
+          11258,
+          902,
+          111.35694122314453
+        ],
+        [
+          14923,
+          12071,
+          2836,
+          111.35694122314453
+        ],
+        [
+          19685,
+          13299,
+          6374,
+          111.35694122314453
+        ],
+        [
+          30623,
+          14449,
+          16148,
+          0.0
+        ],
+        [
+          35456,
+          12391,
+          23065,
+          0.0
+        ]
+      ]
+    }
+  },
+  "logs": {
+    "glass_precision_direct.csv": "4928b181d306d9769bc289be81e35c9759740ddfacec195d7bc1416aec527ae3",
+    "glass_precision_primary.csv": "41e9c0f5ce7fabc289ce65012878182cade6a0b450d74e133f7c702821770eee",
+    "glass_precision_bare.csv": "41e9c0f5ce7fabc289ce65012878182cade6a0b450d74e133f7c702821770eee",
+    "glass_precision_full.csv": "41e9c0f5ce7fabc289ce65012878182cade6a0b450d74e133f7c702821770eee"
+  }
+}

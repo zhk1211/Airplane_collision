@@ -1,0 +1,14 @@
+{
+  "tag": "intake74",
+  "signature": "8123e96ab1c568fdc7af4ba8dd345ade419a956bf0e7b7a688d1784d26a307fa",
+  "frames": 24,
+  "objects": [
+    503,
+    509
+  ],
+  "polygons": [
+    248928,
+    409297
+  ],
+  "geometry_only": true
+}

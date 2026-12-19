@@ -1,3 +1,13 @@
+## Rivet 7.6d · 飞机撞击钢结构机库
+
+**[成片、实验和复核说明](Apron17/Rivet7/)** · [十部影片及离线播放器](https://github.com/zhk1211/Airplane_collision/releases/download/rivet7-v7.6d/Rivet7-films.zip) · [全部下载](https://github.com/zhk1211/Airplane_collision/releases/tag/rivet7-v7.6d)
+
+[![8 秒碰撞剪辑，点击下载有声原片](Apron17/Rivet7/impact-preview.webp)](https://github.com/zhk1211/Airplane_collision/releases/download/rivet7-v7.6d/Rivet7-impact76.mp4)
+
+这是独立的 Rivet 7 结果分支。上方为无声预览，点击下载 1080p 有声原片。下方是原项目说明。
+
+---
+
 # OSLO FREEPORT // HANGAR 04 — Physical Simulation Showcase
 
 > **Advanced Computer Graphics 2026 · Topic 3: Physical Simulation**

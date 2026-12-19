@@ -1,0 +1,14 @@
+{
+  "tag": "rain76",
+  "signature": "f009c435e18fb31eabf64a2da69c86cf37f90ead21ea76dcf3cee13388941fc5",
+  "frames": 240,
+  "objects": [
+    483,
+    509
+  ],
+  "polygons": [
+    189474,
+    3855508
+  ],
+  "geometry_only": true
+}

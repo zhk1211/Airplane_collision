@@ -1,0 +1,14 @@
+{
+  "tag": "ice01",
+  "signature": "d1e5df72e633753478469f323a7b4a7a8e8d8cfd64ced8bfca76c313387f3edb",
+  "frames": 11,
+  "objects": [
+    487,
+    509
+  ],
+  "polygons": [
+    209834,
+    917787
+  ],
+  "geometry_only": true
+}

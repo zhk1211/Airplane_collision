@@ -1,0 +1,44 @@
+{
+  "precision": {
+    "slip": {
+      "incidents": 287,
+      "sparks": 1156,
+      "sliding_indicator": 397309.4327866218,
+      "lit_frames": 187,
+      "peak_draw": 144
+    },
+    "contact_sha": "f683a66648e185328b2010b4960dd8a7dd34aec186294a31661c823949d523c2",
+    "floor": {
+      "impacts": 212,
+      "live_frames": 202,
+      "peak_draw": 340
+    },
+    "glass": "99c1a89811c3f48e08c588bd021cb4b623019e4e51dc602853529f4490b8955e"
+  },
+  "hero": {
+    "slip": {
+      "incidents": 280,
+      "sparks": 1114,
+      "sliding_indicator": 419255.5706919971,
+      "lit_frames": 188,
+      "peak_draw": 192
+    },
+    "contact_sha": "a9c0762ce3194cfafad338493517910db331f0955c1c9ff1510bc089d187a337",
+    "floor": {
+      "impacts": 219,
+      "live_frames": 194,
+      "peak_draw": 288
+    },
+    "glass": "062be22b5311d09d15ce92a63b0bfb94b4138671203323c52c3897ec84bcfed1"
+  },
+  "c05": {
+    "slip": {
+      "incidents": 22,
+      "sparks": 89,
+      "sliding_indicator": 43435.491642327426,
+      "lit_frames": 161,
+      "peak_draw": 42
+    },
+    "contact_sha": "32e891f48bca0075a3bfcbaee17aff04a1d2f39b5127e988957eaf955fdd07ee"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "system": "macOS-26.7.3-arm64-arm-64bit",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+  "flags": [
+    "-O3",
+    "-std=c++17"
+  ],
+  "files": {
+    "rods.cpp": "8b896a27de624d153141583e5b4d0fc6c6b62ad9df140b650776c0060defad92",
+    "bench.cpp": "7cddcb688be8794a576567a7c3c2c072b1e158c1f819762d5bc9c6e3bb265869",
+    "math.hpp": "66a6496a6a1f3343b8f5c76fd72f76349cf9cba0cd8f300dadba41cbaa4a6dd9",
+    "aircraft.hpp": "168e9e2426bd217743cbd1dced5715235ef589c37e50350d059b74cfddbb2372",
+    "canopy.hpp": "8559197fbc29a6ef1f9d2654c7f215ac241712e08ad41a1b3824204b437f9826"
+  }
+}
