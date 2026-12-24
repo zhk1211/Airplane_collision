@@ -45,8 +45,6 @@ async function bootstrap() {
   const sound = new SoundEngine();
 
   const hangarScene = new HangarCrashScene(renderer, currentEngine, cameraDirector, sound);
-  const phase2GlassPromise = hangarScene.initPhase2Glass();
-  const phase2CollapsePromise = hangarScene.initPhase2Collapse();
   const sandboxScene = new SandboxScene(customEngine);
 
   const postFX = new PostProcessingPipeline(
@@ -135,13 +133,7 @@ async function bootstrap() {
   let isRecordingVideo = false;
 
   (window as unknown as Record<string, unknown>).__DEMO__ = {
-    waitReady: async () => {
-      await Promise.all([phase2GlassPromise, phase2CollapsePromise]);
-      return {
-        glass: hangarScene.phase2GlassLoaded,
-        collapse: hangarScene.phase2CollapseLoaded,
-      };
-    },
+    waitReady: async () => ({ ready: true }),
     prepareOfflineRender: (width = 1280, height = 720) => {
       if (mode !== 'hangar') {
         switchMode('hangar');
